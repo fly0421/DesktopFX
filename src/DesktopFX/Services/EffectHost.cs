@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DesktopFX.Engine;
@@ -38,7 +37,8 @@ public sealed class EffectHost : IDisposable
     private readonly DispatcherTimer _saveTimer;
     private readonly DispatcherTimer _watchTimer;
     private readonly DispatcherTimer _frameTimer;
-    private readonly HwndSource? _hotkeySource;
+    private readonly DispatcherTimer _trimTimer;
+    private readonly HotkeyWindow? _hotkeySource;
 
     private EffectWindow? _window;
     private DesktopCompositionRenderer? _compositor;
@@ -127,6 +127,12 @@ public sealed class EffectHost : IDisposable
         _watchTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _watchTimer.Tick += (_, _) => Watch();
 
+        _trimTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+        _trimTimer.Tick += (_, _) =>
+        {
+            if (_settingsWindow == null) TrimWorkingSet();
+        };
+
         _frameTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(1000.0 / Math.Clamp(_settings.Fps, 15, 240)),
@@ -149,25 +155,17 @@ public sealed class EffectHost : IDisposable
         BuildWindow();
         _frameTimer.Start();
         _watchTimer.Start();
+        _trimTimer.Start();
+        ScheduleWorkingSetTrim(TimeSpan.FromSeconds(10));
         _lastTick = Now;
     }
 
-    private HwndSource? CreateHotkeySource()
+    private HotkeyWindow? CreateHotkeySource()
     {
         try
         {
-            var parameters = new HwndSourceParameters("DesktopFX.HotkeyWindow")
-            {
-                Width = 0,
-                Height = 0,
-                PositionX = 0,
-                PositionY = 0,
-                WindowStyle = NativeMethods.WS_POPUP,
-                ExtendedWindowStyle = NativeMethods.WS_EX_TOOLWINDOW,
-            };
-
-            var source = new HwndSource(parameters);
-            source.AddHook(HotkeyHook);
+            var source = new HotkeyWindow();
+            source.HotkeyPressed += OnHotkeyPressed;
             NativeMethods.RegisterHotKey(
                 source.Handle,
                 1,
@@ -194,24 +192,16 @@ public sealed class EffectHost : IDisposable
         }
     }
 
-    private IntPtr HotkeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private void OnHotkeyPressed(int id)
     {
-        if (msg == NativeMethods.WM_HOTKEY)
+        if (id == 1)
         {
-            int id = wParam.ToInt32();
-            if (id == 1)
-            {
-                ToggleEnabled();
-                handled = true;
-            }
-            else if (id >= 2 && id < 2 + Math.Min(ThemeCatalog.Order.Length, 10))
-            {
-                SetTheme(ThemeCatalog.Order[id - 2]);
-                handled = true;
-            }
+            ToggleEnabled();
         }
-
-        return IntPtr.Zero;
+        else if (id >= 2 && id < 2 + Math.Min(ThemeCatalog.Order.Length, 10))
+        {
+            SetTheme(ThemeCatalog.Order[id - 2]);
+        }
     }
 
     private void BuildWindow()
@@ -525,7 +515,11 @@ public sealed class EffectHost : IDisposable
         }
 
         _settingsWindow = new SettingsWindow(this);
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            ScheduleWorkingSetTrim(TimeSpan.FromSeconds(3));
+        };
         _settingsWindow.Show();
         _settingsWindow.Activate();
     }
@@ -898,6 +892,30 @@ public sealed class EffectHost : IDisposable
         SettingsStore.Save(_settings);
     }
 
+    private void ScheduleWorkingSetTrim(TimeSpan delay)
+    {
+        var timer = new DispatcherTimer { Interval = delay };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (_settingsWindow == null) TrimWorkingSet();
+        };
+        timer.Start();
+    }
+
+    private static void TrimWorkingSet()
+    {
+        try
+        {
+            using Process process = Process.GetCurrentProcess();
+            NativeMethods.EmptyWorkingSet(process.Handle);
+        }
+        catch
+        {
+            // 忽略
+        }
+    }
+
     public void RequestExit()
     {
         SaveNow();
@@ -915,6 +933,7 @@ public sealed class EffectHost : IDisposable
         _frameTimer.Stop();
         _watchTimer.Stop();
         _saveTimer.Stop();
+        _trimTimer.Stop();
 
         if (_hotkeySource != null)
         {
