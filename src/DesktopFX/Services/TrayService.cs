@@ -12,6 +12,10 @@ public sealed class TrayService : IDisposable
     private readonly WinForms.NotifyIcon _icon;
     private readonly WinForms.ToolStripMenuItem _pauseItem;
     private readonly Dictionary<ThemeKind, WinForms.ToolStripMenuItem> _themeItems = new();
+    private readonly ProcessPerformance _performance = new();
+    private readonly WinForms.Timer _perfTimer;
+    private ThemeKind _currentTheme = ThemeKind.Snow;
+    private bool _paused;
 
     public event Action? ShowSettingsRequested;
     public event Action? ToggleRequested;
@@ -64,20 +68,44 @@ public sealed class TrayService : IDisposable
         };
 
         _icon.DoubleClick += (_, _) => ShowSettingsRequested?.Invoke();
+
+        _perfTimer = new WinForms.Timer { Interval = 1000 };
+        _perfTimer.Tick += (_, _) => UpdateTooltip();
+        _perfTimer.Start();
+        UpdateTooltip();
+    }
+
+    private void UpdateTooltip()
+    {
+        _performance.Update();
+        string state = _paused ? "已暂停" : ThemeCatalog.Get(_currentTheme).Name;
+        try
+        {
+            _icon.Text = $"{state} · {_performance.DescribeCompact()}";
+        }
+        catch
+        {
+            // 忽略
+        }
     }
 
     public void SetPaused(bool paused)
     {
+        _paused = paused;
         _pauseItem.Checked = paused;
         _pauseItem.Text = paused ? "恢复特效" : "暂停特效";
+        UpdateTooltip();
     }
 
     public void SetCurrentTheme(ThemeKind current)
     {
+        _currentTheme = current;
         foreach (KeyValuePair<ThemeKind, WinForms.ToolStripMenuItem> pair in _themeItems)
         {
             pair.Value.Checked = pair.Key == current;
         }
+
+        UpdateTooltip();
     }
 
     public void ShowBalloon(string title, string text)
@@ -114,6 +142,9 @@ public sealed class TrayService : IDisposable
     {
         try
         {
+            _perfTimer.Stop();
+            _perfTimer.Dispose();
+            _performance.Dispose();
             _icon.Visible = false;
             _icon.Dispose();
         }

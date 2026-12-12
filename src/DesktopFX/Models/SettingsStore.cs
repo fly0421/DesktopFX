@@ -72,6 +72,8 @@ public static class SettingsStore
         s.SpriteSize = Clamp(s.SpriteSize, 8, 128, 32);
         s.MusicSensitivity = Clamp(s.MusicSensitivity, 0.3, 3.0, 1.0);
         s.PetSize = Clamp(s.PetSize, 6, 64, 18);
+        s.WindowWidth = Clamp(s.WindowWidth, 720, 10000, 880);
+        s.WindowHeight = Clamp(s.WindowHeight, 560, 10000, 600);
         s.NightStart = NormalizeTime(s.NightStart, "23:00");
         s.NightEnd = NormalizeTime(s.NightEnd, "07:00");
         if (s.Fps != 30 && s.Fps != 60 && s.Fps != 120) s.Fps = 60;

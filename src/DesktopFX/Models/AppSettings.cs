@@ -120,6 +120,20 @@ public sealed class AppSettings
     /// <summary>设置界面主题:深色 / 白色。</summary>
     public UiTheme UiTheme { get; set; } = UiTheme.Dark;
 
+    /// <summary>设置窗口上次的宽度(DIP)。</summary>
+    public double WindowWidth { get; set; } = 880;
+
+    /// <summary>设置窗口上次的高度(DIP)。</summary>
+    public double WindowHeight { get; set; } = 600;
+
+    /// <summary>设置窗口上次的位置;为 null 时居中显示。</summary>
+    public double? WindowLeft { get; set; }
+
+    public double? WindowTop { get; set; }
+
+    /// <summary>设置窗口上次停留的页面:Theme / Particles / Interaction / Schedule / Display / System。</summary>
+    public string WindowPage { get; set; } = "Theme";
+
     /// <summary>每台显示器的独立配置。没有配置的显示器默认启用并跟随全局主题。</summary>
     public List<MonitorConfig> Monitors { get; set; } = new();
 

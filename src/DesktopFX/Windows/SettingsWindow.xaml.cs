@@ -4,7 +4,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DesktopFX.Engine;
 using DesktopFX.Interop;
 using DesktopFX.Models;
@@ -16,6 +18,8 @@ public partial class SettingsWindow : Window
 {
     private readonly EffectHost _host;
     private readonly AppSettings _settings;
+    private readonly ProcessPerformance _performance = new();
+    private readonly DispatcherTimer _perfTimer;
     private bool _loading = true;
 
     public SettingsWindow(EffectHost host)
@@ -24,14 +28,103 @@ public partial class SettingsWindow : Window
         _settings = host.Settings;
 
         InitializeComponent();
+        RestoreWindowPlacement();
         ApplyUiTheme();
         BuildThemeChips();
         BuildMonitorRows();
         BuildRotationChips();
         LoadValues();
-        NavTheme.IsChecked = true;
-        ShowPage(PageTheme);
+        RestorePage();
         _loading = false;
+
+        _perfTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(1),
+        };
+        _perfTimer.Tick += (_, _) =>
+        {
+            _performance.Update();
+            PerfText.Text = _performance.Describe();
+        };
+        _perfTimer.Start();
+    }
+
+    private void RestoreWindowPlacement()
+    {
+        double maxWidth = Math.Max(MinWidth, SystemParameters.VirtualScreenWidth);
+        double maxHeight = Math.Max(MinHeight, SystemParameters.VirtualScreenHeight);
+        Width = Math.Clamp(_settings.WindowWidth, MinWidth, maxWidth);
+        Height = Math.Clamp(_settings.WindowHeight, MinHeight, maxHeight);
+
+        if (_settings.WindowLeft is not double left ||
+            _settings.WindowTop is not double top ||
+            double.IsNaN(left) || double.IsNaN(top))
+        {
+            return;
+        }
+
+        double minLeft = SystemParameters.VirtualScreenLeft;
+        double minTop = SystemParameters.VirtualScreenTop;
+        double maxLeft = Math.Max(minLeft, minLeft + SystemParameters.VirtualScreenWidth - Width);
+        double maxTop = Math.Max(minTop, minTop + SystemParameters.VirtualScreenHeight - Height);
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = Math.Clamp(left, minLeft, maxLeft);
+        Top = Math.Clamp(top, minTop, maxTop);
+    }
+
+    private void SaveWindowPlacement()
+    {
+        Rect bounds = WindowState == WindowState.Normal
+            ? new Rect(Left, Top, Width, Height)
+            : RestoreBounds;
+
+        if (bounds.Width >= MinWidth &&
+            bounds.Height >= MinHeight &&
+            !double.IsNaN(bounds.Left) &&
+            !double.IsNaN(bounds.Top))
+        {
+            _settings.WindowWidth = bounds.Width;
+            _settings.WindowHeight = bounds.Height;
+            _settings.WindowLeft = bounds.Left;
+            _settings.WindowTop = bounds.Top;
+        }
+
+        _settings.WindowPage = CurrentPageTag();
+    }
+
+    private void RestorePage()
+    {
+        RadioButton nav = _settings.WindowPage switch
+        {
+            "Particles" => NavParticles,
+            "Interaction" => NavInteraction,
+            "Schedule" => NavSchedule,
+            "Display" => NavDisplay,
+            "System" => NavSystem,
+            _ => NavTheme,
+        };
+
+        nav.IsChecked = true;
+        ShowPage(_settings.WindowPage switch
+        {
+            "Particles" => PageParticles,
+            "Interaction" => PageInteraction,
+            "Schedule" => PageSchedule,
+            "Display" => PageDisplay,
+            "System" => PageSystem,
+            _ => PageTheme,
+        });
+    }
+
+    private string CurrentPageTag()
+    {
+        if (NavParticles.IsChecked == true) return "Particles";
+        if (NavInteraction.IsChecked == true) return "Interaction";
+        if (NavSchedule.IsChecked == true) return "Schedule";
+        if (NavDisplay.IsChecked == true) return "Display";
+        if (NavSystem.IsChecked == true) return "System";
+        return "Theme";
     }
 
     private void ApplyUiTheme()
@@ -860,6 +953,25 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void ResetDefaults_Click(object sender, RoutedEventArgs e)
+    {
+        MessageBoxResult result = MessageBox.Show(this,
+            "确定恢复所有设置为默认值吗?自定义粒子图片不会被删除。", "桌面特效",
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (result != MessageBoxResult.Yes) return;
+
+        _host.ImportSettings(new AppSettings());
+    }
+
+    private void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close();
+        }
+    }
+
     private void Exit_Click(object sender, RoutedEventArgs e)
     {
         _host.RequestExit();
@@ -873,8 +985,16 @@ public partial class SettingsWindow : Window
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
+        SaveWindowPlacement();
         _host.SaveNow();
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _perfTimer.Stop();
+        _performance.Dispose();
+        base.OnClosed(e);
     }
 
     private static bool TryNormalizeTime(string? text, out string normalized)
