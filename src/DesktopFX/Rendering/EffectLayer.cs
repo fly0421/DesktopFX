@@ -12,4 +12,8 @@ public readonly record struct EffectLayer(
     AppSettings Settings,
     double OffsetX,
     double OffsetY,
-    double Scale);
+    double Scale,
+    double TintR,
+    double TintG,
+    double TintB,
+    double OpacityMultiplier);

@@ -64,6 +64,27 @@ public sealed class EffectHost : IDisposable
     private bool _batterySaverActive;
     private bool _leftDown;
     private bool _rightDown;
+    private double _lastLeftClickTime;
+    private int _lastClickX;
+    private int _lastClickY;
+
+    private static readonly Dictionary<string, (string Name, ThemeKind Theme)> Festivals = new()
+    {
+        ["2024-02-10"] = ("春节", ThemeKind.Fireworks),
+        ["2025-01-29"] = ("春节", ThemeKind.Fireworks),
+        ["2026-02-17"] = ("春节", ThemeKind.Fireworks),
+        ["2027-02-06"] = ("春节", ThemeKind.Fireworks),
+        ["2028-01-26"] = ("春节", ThemeKind.Fireworks),
+        ["2029-02-13"] = ("春节", ThemeKind.Fireworks),
+        ["2030-02-03"] = ("春节", ThemeKind.Fireworks),
+        ["2024-09-17"] = ("中秋节", ThemeKind.Firefly),
+        ["2025-10-06"] = ("中秋节", ThemeKind.Firefly),
+        ["2026-09-25"] = ("中秋节", ThemeKind.Firefly),
+        ["2027-09-15"] = ("中秋节", ThemeKind.Firefly),
+        ["2028-10-03"] = ("中秋节", ThemeKind.Firefly),
+        ["2029-09-22"] = ("中秋节", ThemeKind.Firefly),
+        ["2030-09-12"] = ("中秋节", ThemeKind.Firefly),
+    };
     private bool _visible = true;
     private bool _fallbackOverlay;
     private int _fallbackRetrySeconds;
@@ -73,8 +94,22 @@ public sealed class EffectHost : IDisposable
     private bool _disposed;
 
     private double _lastTick;
+    private int _frameCounter;
+    private double _fpsWindowStart;
+    private double _lastRenderedAt;
+    private int _effectiveFps = 60;
 
     public AppSettings Settings => _settings;
+
+    /// <summary>最近一秒实际渲染帧率。</summary>
+    public double ActualFps { get; private set; }
+
+    /// <summary>经过刷新率/省电/设置面板限制后的目标帧率。</summary>
+    public int EffectiveFps => _effectiveFps;
+
+    public int DisplayRefreshRate => _displayRefreshRate;
+
+    public bool BatterySaverActive => _batterySaverActive;
 
     public SpriteStore Sprites => _sprites;
 
@@ -163,6 +198,9 @@ public sealed class EffectHost : IDisposable
     {
         BuildWindow();
         ApplyPowerProfile();
+        CheckFestival();
+        _fpsWindowStart = Now;
+        _lastRenderedAt = Now;
         _watchTimer.Start();
         _trimTimer.Start();
         ScheduleWorkingSetTrim(TimeSpan.FromSeconds(10));
@@ -478,6 +516,16 @@ public sealed class EffectHost : IDisposable
         {
             _window.Canvas.RenderFrame(layers);
         }
+
+        _frameCounter++;
+        _lastRenderedAt = Now;
+        double fpsElapsed = _lastRenderedAt - _fpsWindowStart;
+        if (fpsElapsed >= 1.0)
+        {
+            ActualFps = _frameCounter / fpsElapsed;
+            _frameCounter = 0;
+            _fpsWindowStart = _lastRenderedAt;
+        }
     }
 
     private List<EffectLayer> BuildLayers()
@@ -494,6 +542,8 @@ public sealed class EffectHost : IDisposable
             originY = rect.Top;
         }
 
+        GetTimeMood(out double tintR, out double tintG, out double tintB, out double opacityMultiplier);
+
         for (int i = 0; i < _monitorEffects.Count; i++)
         {
             MonitorEffect effect = _monitorEffects[i];
@@ -504,10 +554,56 @@ public sealed class EffectHost : IDisposable
                 _settings,
                 effect.Info.Left - originX,
                 effect.Info.Top - originY,
-                effect.Scale));
+                effect.Scale,
+                tintR,
+                tintG,
+                tintB,
+                opacityMultiplier));
         }
 
         return layers;
+    }
+
+    private void GetTimeMood(out double r, out double g, out double b, out double opacity)
+    {
+        r = g = b = opacity = 1.0;
+        if (!_settings.TimeMood) return;
+
+        int hour = DateTime.Now.Hour;
+        if (hour >= 5 && hour < 8)
+        {
+            r = 1.0; g = 0.98; b = 0.93;
+        }
+        else if (hour >= 8 && hour < 17)
+        {
+            // 白天保持原色
+        }
+        else if (hour >= 17 && hour < 20)
+        {
+            r = 1.0; g = 0.92; b = 0.78;
+        }
+        else if (hour >= 20)
+        {
+            r = 0.82; g = 0.88; b = 1.0; opacity = 0.88;
+        }
+        else
+        {
+            r = 0.72; g = 0.80; b = 1.0; opacity = 0.78;
+        }
+    }
+
+    /// <summary>在每块显示器中央用粒子拼出文字。</summary>
+    public void ShowParticleText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        for (int i = 0; i < _monitorEffects.Count; i++)
+        {
+            MonitorEffect effect = _monitorEffects[i];
+            if (!effect.Enabled) continue;
+
+            effect.Engine.SpawnText(text, _settings, effect.WidthDip, effect.HeightDip);
+        }
     }
 
     public void ShowSettings()
@@ -630,6 +726,7 @@ public sealed class EffectHost : IDisposable
             fps = Math.Min(fps, 60);
         }
 
+        _effectiveFps = fps;
         StartFrameClock(fps);
         SetHighResolutionTimer(fps > 60);
     }
@@ -839,28 +936,80 @@ public sealed class EffectHost : IDisposable
 
     private void PollClicks(int cursorX, int cursorY)
     {
-        if (!_settings.ClickEffects)
-        {
-            _leftDown = false;
-            _rightDown = false;
-            return;
-        }
-
         bool left = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
         bool right = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_RBUTTON) & 0x8000) != 0;
 
         if (left && !_leftDown)
         {
-            SpawnClickAtCursor(cursorX, cursorY, 1.0);
+            double now = Now;
+            bool isDouble = now - _lastLeftClickTime <= 0.35 &&
+                            Math.Abs(cursorX - _lastClickX) <= 6 &&
+                            Math.Abs(cursorY - _lastClickY) <= 6;
+
+            _lastClickX = cursorX;
+            _lastClickY = cursorY;
+            _lastLeftClickTime = isDouble ? 0 : now;
+
+            if (isDouble && _settings.GestureDoubleClick)
+            {
+                SpawnGestureAtCursor(cursorX, cursorY, firework: true);
+            }
+            else if (_settings.ClickEffects)
+            {
+                SpawnClickAtCursor(cursorX, cursorY, 1.0);
+            }
         }
 
         if (right && !_rightDown)
         {
-            SpawnClickAtCursor(cursorX, cursorY, 1.4);
+            if (_settings.GestureRightRipple)
+            {
+                SpawnGestureAtCursor(cursorX, cursorY, firework: false);
+            }
+            else if (_settings.ClickEffects)
+            {
+                SpawnClickAtCursor(cursorX, cursorY, 1.4);
+            }
         }
 
         _leftDown = left;
         _rightDown = right;
+
+        for (int i = 0; i < _monitorEffects.Count; i++)
+        {
+            MonitorEffect effect = _monitorEffects[i];
+            effect.Engine.TrailBoost = _settings.GestureDragRibbon && left && effect.Enabled;
+        }
+    }
+
+    private void SpawnGestureAtCursor(int x, int y, bool firework)
+    {
+        for (int i = 0; i < _monitorEffects.Count; i++)
+        {
+            MonitorEffect effect = _monitorEffects[i];
+            if (!effect.Enabled) continue;
+            if (x < effect.Info.Left || x >= effect.Info.Left + effect.Info.Width ||
+                y < effect.Info.Top || y >= effect.Info.Top + effect.Info.Height)
+            {
+                continue;
+            }
+
+            var local = new CursorInfo(
+                true,
+                (x - effect.Info.Left) / effect.Scale,
+                (y - effect.Info.Top) / effect.Scale);
+
+            if (firework)
+            {
+                effect.Engine.SpawnDoubleClickBurst(local, _settings);
+            }
+            else
+            {
+                effect.Engine.SpawnRightClickRipple(local, _settings);
+            }
+
+            return;
+        }
     }
 
     private void SpawnClickAtCursor(int x, int y, double strength)
@@ -907,10 +1056,58 @@ public sealed class EffectHost : IDisposable
         _settingsWindow?.RefreshFromSettings();
     }
 
+    private void CheckFestival()
+    {
+        if (!_settings.FestivalMode) return;
+
+        DateTime today = DateTime.Today;
+        string key = today.ToString("yyyy-MM-dd");
+        if (_settings.FestivalLastDate == key) return;
+        if (!TryGetFestival(today, out string name, out ThemeKind theme)) return;
+
+        _settings.FestivalLastDate = key;
+        SwitchTheme(theme);
+        _tray.ShowBalloon("节日彩蛋", $"今天是{name},已切换到「{ThemeCatalog.Get(theme).Name}」。");
+        SaveNow();
+    }
+
+    private static bool TryGetFestival(DateTime date, out string name, out ThemeKind theme)
+    {
+        if (Festivals.TryGetValue(date.ToString("yyyy-MM-dd"), out var festival))
+        {
+            name = festival.Name;
+            theme = festival.Theme;
+            return true;
+        }
+
+        int month = date.Month;
+        int day = date.Day;
+
+        if (month == 1 && day == 1) { name = "元旦"; theme = ThemeKind.Fireworks; return true; }
+        if (month == 2 && day == 14) { name = "情人节"; theme = ThemeKind.Sakura; return true; }
+        if (month == 10 && day >= 1 && day <= 7) { name = "国庆节"; theme = ThemeKind.Fireworks; return true; }
+        if (month == 10 && day == 31) { name = "万圣夜"; theme = ThemeKind.Ember; return true; }
+        if (month == 12 && (day == 24 || day == 25)) { name = "圣诞节"; theme = ThemeKind.Snow; return true; }
+        if (month == 12 && day == 31) { name = "跨年夜"; theme = ThemeKind.Fireworks; return true; }
+
+        name = string.Empty;
+        theme = default;
+        return false;
+    }
+
     private void Watch()
     {
         if (_disposed) return;
 
+        // 超过 1.5 秒没有渲染(暂停/夜间/全屏)时把实际帧率归零
+        if (Now - _lastRenderedAt > 1.5)
+        {
+            ActualFps = 0;
+            _frameCounter = 0;
+            _fpsWindowStart = Now;
+        }
+
+        CheckFestival();
         UpdateScenarios();
         CheckThemeRotation();
 

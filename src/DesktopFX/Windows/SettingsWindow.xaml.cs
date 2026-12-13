@@ -37,6 +37,7 @@ public partial class SettingsWindow : Window
         BuildRotationChips();
         LoadValues();
         RestorePage();
+        SubTrail.IsChecked = true;
         _loading = false;
 
         _perfTimer = new DispatcherTimer(DispatcherPriority.Background)
@@ -47,6 +48,7 @@ public partial class SettingsWindow : Window
         {
             _performance.Update();
             PerfText.Text = _performance.Describe();
+            FpsText.Text = BuildFpsText();
         };
         _perfTimer.Start();
     }
@@ -284,6 +286,55 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void LoadAmbienceUi()
+    {
+        FestivalToggle.IsChecked = _settings.FestivalMode;
+        TimeMoodToggle.IsChecked = _settings.TimeMood;
+        GestureDoubleClickToggle.IsChecked = _settings.GestureDoubleClick;
+        GestureDragToggle.IsChecked = _settings.GestureDragRibbon;
+        GestureRippleToggle.IsChecked = _settings.GestureRightRipple;
+    }
+
+    private void FestivalToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.FestivalMode = FestivalToggle.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void TimeMoodToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.TimeMood = TimeMoodToggle.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void GestureDoubleClickToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.GestureDoubleClick = GestureDoubleClickToggle.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void GestureDragToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.GestureDragRibbon = GestureDragToggle.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void GestureRippleToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.GestureRightRipple = GestureRippleToggle.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void ShowParticleText_Click(object sender, RoutedEventArgs e)
+    {
+        _host.ShowParticleText(ParticleTextBox.Text);
+    }
+
     private void LoadTrayIconUi()
     {
         IconSnowflake.IsChecked = _settings.TrayIcon == TrayIconKind.Snowflake;
@@ -378,6 +429,18 @@ public partial class SettingsWindow : Window
         // 只刷新使用静态画刷的显示器行。
         BuildMonitorRows();
         _host.ApplySettings();
+    }
+
+    private void InteractionTab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (InteractionTrail == null) return;
+
+        InteractionTrail.Visibility = sender == SubTrail ? Visibility.Visible : Visibility.Collapsed;
+        InteractionClick.Visibility = sender == SubClick ? Visibility.Visible : Visibility.Collapsed;
+        InteractionGesture.Visibility = sender == SubGesture ? Visibility.Visible : Visibility.Collapsed;
+        InteractionMusic.Visibility = sender == SubMusic ? Visibility.Visible : Visibility.Collapsed;
+        InteractionPet.Visibility = sender == SubPet ? Visibility.Visible : Visibility.Collapsed;
+        InteractionText.Visibility = sender == SubText ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -750,6 +813,7 @@ public partial class SettingsWindow : Window
         UiCyber.IsChecked = _settings.UiTheme == UiTheme.Cyber;
         UiAurora.IsChecked = _settings.UiTheme == UiTheme.Aurora;
         LoadTrayIconUi();
+        LoadAmbienceUi();
 
         bool autoStart = AutostartService.IsEnabled();
         AutoStartToggle.IsChecked = autoStart;
@@ -765,6 +829,35 @@ public partial class SettingsWindow : Window
         Fps240.IsChecked = _settings.Fps == 240;
 
         UpdateLabels();
+    }
+
+    private string BuildFpsText()
+    {
+        double actual = _host.ActualFps;
+        int target = _settings.Fps;
+        int effective = _host.EffectiveFps;
+
+        string text = $"FPS {actual:0.0} / 目标 {target}";
+        if (effective >= target)
+        {
+            return text + " · 满帧";
+        }
+
+        string reason;
+        if (_host.BatterySaverActive)
+        {
+            reason = "电池省电";
+        }
+        else if (_host.DisplayRefreshRate > 0 && _host.DisplayRefreshRate < target)
+        {
+            reason = $"屏幕 {_host.DisplayRefreshRate}Hz";
+        }
+        else
+        {
+            reason = "设置面板";
+        }
+
+        return text + $" · 上限 {effective}({reason})";
     }
 
     private void UpdateLabels()
@@ -861,6 +954,7 @@ public partial class SettingsWindow : Window
         UiCyber.IsChecked = _settings.UiTheme == UiTheme.Cyber;
         UiAurora.IsChecked = _settings.UiTheme == UiTheme.Aurora;
         LoadTrayIconUi();
+        LoadAmbienceUi();
 
         ApplyUiTheme();
         BuildThemeChips();

@@ -316,7 +316,12 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
                 layer.Engine.Pet,
                 layer.OffsetX * resolutionScale,
                 layer.OffsetY * resolutionScale,
-                filter);
+                filter,
+                layer.Engine.Texts,
+                layer.TintR,
+                layer.TintG,
+                layer.TintB,
+                layer.OpacityMultiplier);
         }
 
         _d3dContext!.UpdateSubresource(

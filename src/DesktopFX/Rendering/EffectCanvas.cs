@@ -104,7 +104,13 @@ public sealed class EffectCanvas : FrameworkElement
                         layer.Engine.Trails,
                         layer.Engine.Pet,
                         layer.OffsetX,
-                        layer.OffsetY);
+                        layer.OffsetY,
+                        GlowFilter.All,
+                        layer.Engine.Texts,
+                        layer.TintR,
+                        layer.TintG,
+                        layer.TintB,
+                        layer.OpacityMultiplier);
                     drawn = Rect.Union(drawn, layerDirty);
                 }
             }

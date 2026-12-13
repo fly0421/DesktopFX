@@ -190,6 +190,24 @@ public sealed class AppSettings
     /// <summary>光灵拖尾强度倍率。</summary>
     public double PetTrailAmount { get; set; } = 1.0;
 
+    /// <summary>节日自动主题。</summary>
+    public bool FestivalMode { get; set; } = true;
+
+    /// <summary>已应用节日主题的日期(yyyy-MM-dd)。</summary>
+    public string FestivalLastDate { get; set; } = string.Empty;
+
+    /// <summary>按时间段调整特效色调与亮度。</summary>
+    public bool TimeMood { get; set; } = true;
+
+    /// <summary>双击桌面放烟花。</summary>
+    public bool GestureDoubleClick { get; set; } = true;
+
+    /// <summary>按住左键拖拽时加强光带。</summary>
+    public bool GestureDragRibbon { get; set; } = true;
+
+    /// <summary>右键点击时生成涟漪。</summary>
+    public bool GestureRightRipple { get; set; } = true;
+
     public bool AutoStart { get; set; } = false;
 
     public bool PauseOnFullscreen { get; set; } = true;
@@ -314,6 +332,12 @@ public sealed class AppSettings
         PetFollowSpeed = other.PetFollowSpeed;
         PetOpacity = other.PetOpacity;
         PetTrailAmount = other.PetTrailAmount;
+        FestivalMode = other.FestivalMode;
+        FestivalLastDate = other.FestivalLastDate;
+        TimeMood = other.TimeMood;
+        GestureDoubleClick = other.GestureDoubleClick;
+        GestureDragRibbon = other.GestureDragRibbon;
+        GestureRightRipple = other.GestureRightRipple;
         AutoStart = other.AutoStart;
         PauseOnFullscreen = other.PauseOnFullscreen;
         ThemeRotationEnabled = other.ThemeRotationEnabled;

@@ -30,7 +30,12 @@ internal static unsafe class PixelPainter
         Particle? pet = null,
         double offsetX = 0,
         double offsetY = 0,
-        GlowFilter glowFilter = GlowFilter.All)
+        GlowFilter glowFilter = GlowFilter.All,
+        IReadOnlyList<Particle>? texts = null,
+        double tintR = 1.0,
+        double tintG = 1.0,
+        double tintB = 1.0,
+        double opacityMultiplier = 1.0)
     {
         Rect dirty = Rect.Empty;
 
@@ -38,25 +43,49 @@ internal static unsafe class PixelPainter
         {
             if (!IncludeShape(ambient[i].Shape, glowFilter)) continue;
 
-            dirty = Rect.Union(dirty,
-                DrawParticle(buffer, width, height, stride, scale, sizeScale, opacity, ambient[i], offsetX, offsetY));
+            dirty = Rect.Union(dirty, DrawParticle(buffer, width, height, stride, scale, sizeScale,
+                opacity, ambient[i], offsetX, offsetY, tintR, tintG, tintB, opacityMultiplier));
         }
 
         for (int i = 0; i < trails.Count; i++)
         {
             if (!IncludeShape(trails[i].Shape, glowFilter)) continue;
 
-            dirty = Rect.Union(dirty,
-                DrawParticle(buffer, width, height, stride, scale, sizeScale, opacity, trails[i], offsetX, offsetY));
+            dirty = Rect.Union(dirty, DrawParticle(buffer, width, height, stride, scale, sizeScale,
+                opacity, trails[i], offsetX, offsetY, tintR, tintG, tintB, opacityMultiplier));
+        }
+
+        if (texts != null)
+        {
+            for (int i = 0; i < texts.Count; i++)
+            {
+                if (!IncludeShape(texts[i].Shape, glowFilter)) continue;
+
+                dirty = Rect.Union(dirty, DrawParticle(buffer, width, height, stride, scale, sizeScale,
+                    opacity, texts[i], offsetX, offsetY, tintR, tintG, tintB, opacityMultiplier));
+            }
         }
 
         if (pet != null && IncludeShape(pet.Shape, glowFilter))
         {
-            dirty = Rect.Union(dirty,
-                DrawParticle(buffer, width, height, stride, scale, sizeScale, opacity, pet, offsetX, offsetY));
+            dirty = Rect.Union(dirty, DrawParticle(buffer, width, height, stride, scale, sizeScale,
+                opacity, pet, offsetX, offsetY, tintR, tintG, tintB, opacityMultiplier));
         }
 
         return dirty;
+    }
+
+    private static uint TintColor(uint color, double tintR, double tintG, double tintB)
+    {
+        if (tintR >= 0.999 && tintG >= 0.999 && tintB >= 0.999)
+        {
+            return color;
+        }
+
+        uint r = (uint)Math.Clamp((int)(((color >> 16) & 0xFF) * tintR), 0, 255);
+        uint g = (uint)Math.Clamp((int)(((color >> 8) & 0xFF) * tintG), 0, 255);
+        uint b = (uint)Math.Clamp((int)((color & 0xFF) * tintB), 0, 255);
+        return (color & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
     internal static bool IncludeShape(ShapeKind shape, GlowFilter filter)
@@ -73,32 +102,34 @@ internal static unsafe class PixelPainter
     private static Rect DrawParticle(
         uint* buffer, int width, int height, int stride,
         double scale, double sizeScale, double opacity, Particle p,
-        double offsetX, double offsetY)
+        double offsetX, double offsetY,
+        double tintR, double tintG, double tintB, double opacityMultiplier)
     {
         double cx = p.X * scale + offsetX;
         double cy = p.Y * scale + offsetY;
         double r = Math.Max(0.6, p.Size * Math.Max(0.1, sizeScale) * scale);
-        double alpha = Math.Clamp(p.Alpha * opacity, 0, 1);
+        double alpha = Math.Clamp(p.Alpha * opacity * opacityMultiplier, 0, 1);
+        uint color = TintColor(p.Color, tintR, tintG, tintB);
 
         if (alpha <= 0.004) return Rect.Empty;
 
         return p.Shape switch
         {
-            ShapeKind.Streak => DrawStreak(buffer, width, height, stride, cx, cy, r, p.VX, p.VY, scale, p.Color, alpha),
-            ShapeKind.Petal => DrawEllipse(buffer, width, height, stride, cx, cy, r, r * 0.62, p.Rotation, p.Color, alpha),
-            ShapeKind.Leaf => DrawEllipse(buffer, width, height, stride, cx, cy, r * 0.55, r, p.Rotation, p.Color, alpha),
-            ShapeKind.Glow => DrawGlow(buffer, width, height, stride, cx, cy, r, p.Color, alpha),
-            ShapeKind.Sparkle => DrawSparkle(buffer, width, height, stride, cx, cy, r, p.Color, alpha),
-            ShapeKind.Ring => DrawRing(buffer, width, height, stride, cx, cy, r, p.Color, alpha),
-            ShapeKind.Rect => DrawRectangle(buffer, width, height, stride, cx, cy, r, p.Rotation, p.Color, alpha),
-            ShapeKind.Snowflake => DrawSnowflake(buffer, width, height, stride, cx, cy, r, p.Rotation, p.Color, alpha),
-            ShapeKind.Band => DrawBand(buffer, width, height, stride, cx, cy, r, p.Rotation, p.Color, alpha),
-            ShapeKind.Butterfly => DrawButterfly(buffer, width, height, stride, cx, cy, r, p, alpha),
-            ShapeKind.Jellyfish => DrawJellyfish(buffer, width, height, stride, cx, cy, r, p, alpha),
-            ShapeKind.Bolt => DrawBolt(buffer, width, height, stride, cx, cy, r, p, alpha),
-            ShapeKind.Ribbon => DrawRibbon(buffer, width, height, stride, cx, cy, r, p.Rotation, p.Color, alpha),
-            ShapeKind.Sprite => DrawSprite(buffer, width, height, stride, cx, cy, r, p, alpha),
-            _ => DrawDot(buffer, width, height, stride, cx, cy, r, p.Color, alpha),
+            ShapeKind.Streak => DrawStreak(buffer, width, height, stride, cx, cy, r, p.VX, p.VY, scale, color, alpha),
+            ShapeKind.Petal => DrawEllipse(buffer, width, height, stride, cx, cy, r, r * 0.62, p.Rotation, color, alpha),
+            ShapeKind.Leaf => DrawEllipse(buffer, width, height, stride, cx, cy, r * 0.55, r, p.Rotation, color, alpha),
+            ShapeKind.Glow => DrawGlow(buffer, width, height, stride, cx, cy, r, color, alpha),
+            ShapeKind.Sparkle => DrawSparkle(buffer, width, height, stride, cx, cy, r, color, alpha),
+            ShapeKind.Ring => DrawRing(buffer, width, height, stride, cx, cy, r, color, alpha),
+            ShapeKind.Rect => DrawRectangle(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
+            ShapeKind.Snowflake => DrawSnowflake(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
+            ShapeKind.Band => DrawBand(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
+            ShapeKind.Butterfly => DrawButterfly(buffer, width, height, stride, cx, cy, r, p, color, alpha),
+            ShapeKind.Jellyfish => DrawJellyfish(buffer, width, height, stride, cx, cy, r, p, color, alpha),
+            ShapeKind.Bolt => DrawBolt(buffer, width, height, stride, cx, cy, r, p, color, alpha),
+            ShapeKind.Ribbon => DrawRibbon(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
+            ShapeKind.Sprite => DrawSprite(buffer, width, height, stride, cx, cy, r, p, color, alpha),
+            _ => DrawDot(buffer, width, height, stride, cx, cy, r, color, alpha),
         };
     }
 
@@ -540,7 +571,7 @@ internal static unsafe class PixelPainter
 
     private static Rect DrawButterfly(
         uint* buffer, int width, int height, int stride,
-        double cx, double cy, double radius, Particle p, double alpha)
+        double cx, double cy, double radius, Particle p, uint color, double alpha)
     {
         double flap = Math.Clamp(p.Flap, 0.2, 1.0);
         double cos = Math.Cos(p.Rotation);
@@ -550,19 +581,19 @@ internal static unsafe class PixelPainter
         double wingRy = Math.Max(0.8, radius * (0.2 + 0.5 * flap));
 
         Rect rightWing = DrawEllipse(buffer, width, height, stride,
-            cx + cos * offset, cy + sin * offset, wingRx, wingRy, p.Rotation, p.Color, alpha * 0.85);
+            cx + cos * offset, cy + sin * offset, wingRx, wingRy, p.Rotation, color, alpha * 0.85);
         Rect leftWing = DrawEllipse(buffer, width, height, stride,
-            cx - cos * offset, cy - sin * offset, wingRx, wingRy, p.Rotation, p.Color, alpha * 0.85);
+            cx - cos * offset, cy - sin * offset, wingRx, wingRy, p.Rotation, color, alpha * 0.85);
         Rect body = DrawEllipse(buffer, width, height, stride,
             cx, cy, Math.Max(0.5, radius * 0.14), Math.Max(1.0, radius * 0.55),
-            p.Rotation, p.Color, alpha);
+            p.Rotation, color, alpha);
 
         return Rect.Union(Rect.Union(rightWing, leftWing), body);
     }
 
     private static Rect DrawBolt(
         uint* buffer, int width, int height, int stride,
-        double cx, double cy, double length, Particle p, double alpha)
+        double cx, double cy, double length, Particle p, uint color, double alpha)
     {
         double thickness = Math.Max(1.0, length * 0.012);
         double x = cx;
@@ -578,7 +609,7 @@ internal static unsafe class PixelPainter
 
             dirty = Rect.Union(dirty, DrawSoftSegment(
                 buffer, width, height, stride, x, y, nx, ny,
-                thickness, p.Color, alpha));
+                thickness, color, alpha));
 
             if (i == 3 || i == 6)
             {
@@ -587,7 +618,7 @@ internal static unsafe class PixelPainter
                 double by = ny + length * 0.12;
                 dirty = Rect.Union(dirty, DrawSoftSegment(
                     buffer, width, height, stride, nx, ny, bx, by,
-                    thickness * 0.7, p.Color, alpha * 0.8));
+                    thickness * 0.7, color, alpha * 0.8));
             }
 
             x = nx;
@@ -635,14 +666,14 @@ internal static unsafe class PixelPainter
 
     private static Rect DrawJellyfish(
         uint* buffer, int width, int height, int stride,
-        double cx, double cy, double radius, Particle p, double alpha)
+        double cx, double cy, double radius, Particle p, uint color, double alpha)
     {
         double bellRx = radius * 0.85;
         double bellRy = radius * 0.55;
         double bellY = cy - radius * 0.2;
 
         Rect dirty = DrawEllipse(buffer, width, height, stride,
-            cx, bellY, bellRx, bellRy, 0, p.Color, alpha * 0.75);
+            cx, bellY, bellRx, bellRy, 0, color, alpha * 0.75);
 
         double thickness = Math.Max(0.7, radius * 0.06);
         const int tentacles = 5;
@@ -659,7 +690,7 @@ internal static unsafe class PixelPainter
             dirty = Rect.Union(dirty, DrawSoftSegment(
                 buffer, width, height, stride,
                 startX, startY, endX, endY,
-                thickness, p.Color, alpha * 0.5));
+                thickness, color, alpha * 0.5));
         }
 
         return dirty;
@@ -702,12 +733,12 @@ internal static unsafe class PixelPainter
 
     private static Rect DrawSprite(
         uint* buffer, int width, int height, int stride,
-        double cx, double cy, double halfExtent, Particle p, double opacity)
+        double cx, double cy, double halfExtent, Particle p, uint color, double opacity)
     {
         SpriteData? sprite = p.Sprite;
         if (sprite == null || sprite.Width <= 0 || sprite.Height <= 0 || sprite.Pixels.Length == 0)
         {
-            return DrawDot(buffer, width, height, stride, cx, cy, halfExtent, p.Color, opacity);
+            return DrawDot(buffer, width, height, stride, cx, cy, halfExtent, color, opacity);
         }
 
         double maxSize = Math.Max(1.0, halfExtent * 2.0);

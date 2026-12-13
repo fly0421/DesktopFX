@@ -493,9 +493,31 @@
                 </ScrollViewer>
 
                 <!-- 交互 -->
-                <ScrollViewer x:Name="PageInteraction" Visibility="Collapsed"
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="0,0,8,16">
+                <Grid x:Name="PageInteraction" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <WrapPanel Margin="0,0,8,10">
+                        <RadioButton x:Name="SubTrail" GroupName="InteractionTab" Style="{StaticResource ChipRadio}"
+                                     Content="鼠标轨迹" Margin="0,0,8,8" Checked="InteractionTab_Checked"/>
+                        <RadioButton x:Name="SubClick" GroupName="InteractionTab" Style="{StaticResource ChipRadio}"
+                                     Content="点击特效" Margin="0,0,8,8" Checked="InteractionTab_Checked"/>
+                        <RadioButton x:Name="SubGesture" GroupName="InteractionTab" Style="{StaticResource ChipRadio}"
+                                     Content="鼠标手势" Margin="0,0,8,8" Checked="InteractionTab_Checked"/>
+                        <RadioButton x:Name="SubMusic" GroupName="InteractionTab" Style="{StaticResource ChipRadio}"
+                                     Content="音乐律动" Margin="0,0,8,8" Checked="InteractionTab_Checked"/>
+                        <RadioButton x:Name="SubPet" GroupName="InteractionTab" Style="{StaticResource ChipRadio}"
+                                     Content="桌面光灵" Margin="0,0,8,8" Checked="InteractionTab_Checked"/>
+                        <RadioButton x:Name="SubText" GroupName="InteractionTab" Style="{StaticResource ChipRadio}"
+                                     Content="粒子文字" Margin="0,0,8,8" Checked="InteractionTab_Checked"/>
+                    </WrapPanel>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <Grid>
+                            <StackPanel x:Name="InteractionTrail" Margin="0,0,8,16">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid>
@@ -573,9 +595,13 @@
                                         Padding="10,5" FontSize="12"
                                         HorizontalAlignment="Right" Margin="0,12,0,0"
                                         Click="ResetTrailParams_Click"/>
+                            </StackPanel>
+                        </Border>
+                            </StackPanel>
 
-                                <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,12"/>
-
+                            <StackPanel x:Name="InteractionClick" Visibility="Collapsed" Margin="0,0,8,16">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
                                 <Grid>
                                     <StackPanel>
                                         <TextBlock Text="点击特效" FontSize="15" FontWeight="SemiBold"/>
@@ -652,7 +678,51 @@
                                         Click="ResetClickParams_Click"/>
                             </StackPanel>
                         </Border>
+                            </StackPanel>
 
+                            <StackPanel x:Name="InteractionGesture" Visibility="Collapsed" Margin="0,0,8,16">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="鼠标手势" Style="{StaticResource SectionTitle}"/>
+
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="双击放烟花" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="在桌面双击,光标处炸开一轮大烟花" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="GestureDoubleClickToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="GestureDoubleClickToggle_Changed" Unchecked="GestureDoubleClickToggle_Changed"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,12"/>
+
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="拖拽光带" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="按住左键移动时,光轨密度加倍" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="GestureDragToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="GestureDragToggle_Changed" Unchecked="GestureDragToggle_Changed"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,12"/>
+
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="右键涟漪" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="右键点击时在光标处扩散光晕" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="GestureRippleToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="GestureRippleToggle_Changed" Unchecked="GestureRippleToggle_Changed"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                            </StackPanel>
+
+                            <StackPanel x:Name="InteractionMusic" Visibility="Collapsed" Margin="0,0,8,16">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid>
@@ -734,7 +804,9 @@
                                            Style="{StaticResource Hint}" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
+                            </StackPanel>
 
+                            <StackPanel x:Name="InteractionPet" Visibility="Collapsed" Margin="0,0,8,16">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid>
@@ -814,8 +886,37 @@
                                         Click="ResetPetParams_Click"/>
                             </StackPanel>
                         </Border>
-                    </StackPanel>
-                </ScrollViewer>
+                            </StackPanel>
+
+                            <StackPanel x:Name="InteractionText" Visibility="Collapsed" Margin="0,0,8,16">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="粒子文字" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="在桌面中央用当前主题的粒子拼出文字,约 3-4 秒后消散"
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ParticleTextBox" Text="桌面特效" MaxLength="30"
+                                             Padding="8,6" FontSize="13"
+                                             VerticalContentAlignment="Center"
+                                             Background="{DynamicResource ChipBrush}"
+                                             Foreground="{DynamicResource TextBrush}"
+                                             BorderBrush="{DynamicResource ChipLineBrush}"
+                                             BorderThickness="1"
+                                             CaretBrush="{DynamicResource TextBrush}"
+                                             SelectionBrush="{DynamicResource AccentBrush}"/>
+                                    <Button Grid.Column="1" Content="显示" Style="{StaticResource GhostButton}"
+                                            Margin="8,0,0,0" Click="ShowParticleText_Click"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
 
                 <!-- 定时 -->
                 <ScrollViewer x:Name="PageSchedule" Visibility="Collapsed"
@@ -856,6 +957,36 @@
                                     <CheckBox x:Name="BatteryToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
                                               Style="{StaticResource Switch}"
                                               Checked="BatteryToggle_Changed" Unchecked="BatteryToggle_Changed"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="节日与时段" Style="{StaticResource SectionTitle}"/>
+
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="节日自动主题" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="按日期自动切换(圣诞飘雪、跨年烟花、中秋萤火等)"
+                                                   Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="FestivalToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="FestivalToggle_Changed" Unchecked="FestivalToggle_Changed"/>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,14"/>
+
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="时段氛围" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="清晨偏暖、黄昏橙调、夜间偏冷并降低亮度"
+                                                   Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="TimeMoodToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="TimeMoodToggle_Changed" Unchecked="TimeMoodToggle_Changed"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -1114,9 +1245,14 @@
                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0"
                 Padding="22,8">
             <Grid>
-                <TextBlock x:Name="PerfText" Text="CPU --   ·   内存 -- MB"
-                           FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"
-                           VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="PerfText" Text="CPU --   ·   内存 -- MB"
+                               FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="FpsText" Text="FPS --" Margin="24,0,0,0"
+                               FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
                 <TextBlock Text="DesktopFX" FontSize="11.5"
                            Foreground="{DynamicResource SubTextBrush}"
                            HorizontalAlignment="Right" VerticalAlignment="Center"/>

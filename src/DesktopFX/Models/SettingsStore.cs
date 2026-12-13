@@ -85,6 +85,7 @@ public static class SettingsStore
         s.PetFollowSpeed = Clamp(s.PetFollowSpeed, 0.3, 3.0, 1.0);
         s.PetOpacity = Clamp(s.PetOpacity, 0.1, 1.0, 1.0);
         s.PetTrailAmount = Clamp(s.PetTrailAmount, 0.2, 3.0, 1.0);
+        s.FestivalLastDate ??= string.Empty;
         s.WindowWidth = Clamp(s.WindowWidth, 720, 10000, 880);
         s.WindowHeight = Clamp(s.WindowHeight, 560, 10000, 600);
         s.NightStart = NormalizeTime(s.NightStart, "23:00");
