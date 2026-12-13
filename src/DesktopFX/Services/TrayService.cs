@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using DesktopFX.Engine;
+using DesktopFX.Models;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;
 
@@ -15,6 +16,7 @@ public sealed class TrayService : IDisposable
     private readonly ProcessPerformance _performance = new();
     private readonly WinForms.Timer _perfTimer;
     private ThemeKind _currentTheme = ThemeKind.Snow;
+    private TrayIconKind _iconKind = TrayIconKind.Snowflake;
     private bool _paused;
 
     public event Action? ShowSettingsRequested;
@@ -61,7 +63,7 @@ public sealed class TrayService : IDisposable
 
         _icon = new WinForms.NotifyIcon
         {
-            Icon = LoadIcon(),
+            Icon = LoadIcon(_iconKind),
             Text = "桌面特效",
             Visible = true,
             ContextMenuStrip = menu,
@@ -108,6 +110,21 @@ public sealed class TrayService : IDisposable
         UpdateTooltip();
     }
 
+    public void SetIcon(TrayIconKind kind)
+    {
+        if (kind == _iconKind) return;
+
+        try
+        {
+            _icon.Icon = LoadIcon(kind);
+            _iconKind = kind;
+        }
+        catch
+        {
+            // 忽略,保留原图标
+        }
+    }
+
     public void ShowBalloon(string title, string text)
     {
         try
@@ -120,11 +137,27 @@ public sealed class TrayService : IDisposable
         }
     }
 
-    private static Drawing.Icon LoadIcon()
+    private static Drawing.Icon LoadIcon(TrayIconKind kind)
     {
         try
         {
-            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/app.ico"));
+            string path = kind switch
+            {
+                TrayIconKind.Sparkle => "pack://application:,,,/icons/sparkle.ico",
+                TrayIconKind.Firefly => "pack://application:,,,/icons/firefly.ico",
+                TrayIconKind.Leaf => "pack://application:,,,/icons/leaf.ico",
+                TrayIconKind.Bubble => "pack://application:,,,/icons/bubble.ico",
+                TrayIconKind.Planet => "pack://application:,,,/icons/planet.ico",
+                TrayIconKind.Moon => "pack://application:,,,/icons/moon.ico",
+                TrayIconKind.Cloud => "pack://application:,,,/icons/cloud.ico",
+                TrayIconKind.Heart => "pack://application:,,,/icons/heart.ico",
+                TrayIconKind.Diamond => "pack://application:,,,/icons/diamond.ico",
+                TrayIconKind.Flame => "pack://application:,,,/icons/flame.ico",
+                TrayIconKind.Bolt => "pack://application:,,,/icons/bolt.ico",
+                _ => "pack://application:,,,/app.ico",
+            };
+
+            var resource = Application.GetResourceStream(new Uri(path));
             if (resource?.Stream != null)
             {
                 return new Drawing.Icon(resource.Stream);

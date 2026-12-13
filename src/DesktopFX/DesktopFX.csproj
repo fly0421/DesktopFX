@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
+    <Resource Include="icons\*.ico" />
   </ItemGroup>
 
   <ItemGroup>

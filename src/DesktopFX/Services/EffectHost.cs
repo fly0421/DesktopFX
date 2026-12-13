@@ -108,6 +108,7 @@ public sealed class EffectHost : IDisposable
         _dispatcher = Dispatcher.CurrentDispatcher;
         _settings = SettingsStore.Load();
         _settings.AutoStart = AutostartService.IsEnabled();
+        _settings.ApplyThemeProfile(_settings.Theme);
 
         _appliedMode = _settings.Mode;
         _appliedEnabled = _settings.Enabled;
@@ -153,6 +154,7 @@ public sealed class EffectHost : IDisposable
         _tray.ExitRequested += () => _dispatcher.BeginInvoke(new Action(RequestExit));
         _tray.SetPaused(!_settings.Enabled);
         _tray.SetCurrentTheme(_settings.Theme);
+        _tray.SetIcon(_settings.TrayIcon);
 
         _hotkeySource = CreateHotkeySource();
     }
@@ -582,7 +584,23 @@ public sealed class EffectHost : IDisposable
 
         _tray.SetPaused(!_settings.Enabled);
         _tray.SetCurrentTheme(_settings.Theme);
+        _tray.SetIcon(_settings.TrayIcon);
+
+        // 当前生效的参数始终同步到当前主题,切换主题时再取回对应配置
+        _settings.SaveThemeProfile(_settings.Theme);
         ScheduleSave();
+    }
+
+    /// <summary>切换主题,并保存/恢复该主题独立的粒子与轨迹参数。</summary>
+    public void SwitchTheme(ThemeKind kind)
+    {
+        if (_settings.Theme == kind) return;
+
+        _settings.SaveThemeProfile(_settings.Theme);
+        _settings.Theme = kind;
+        _settings.ApplyThemeProfile(kind);
+        ApplySettings();
+        _tray.SetCurrentTheme(kind);
     }
 
     private void ApplyPowerProfile()
@@ -775,11 +793,9 @@ public sealed class EffectHost : IDisposable
         _rotationInitialized = true;
         _settings.RotationIndex = next;
         _settings.RotationLastUtc = now;
-        _settings.Theme = themes[next];
 
-        ApplySettings();
+        SwitchTheme(themes[next]);
         _settingsWindow?.RefreshFromSettings();
-        _tray.SetCurrentTheme(_settings.Theme);
     }
 
     private static bool TryParseMinutes(string? text, out int minutes)
@@ -863,7 +879,7 @@ public sealed class EffectHost : IDisposable
                 true,
                 (x - effect.Info.Left) / effect.Scale,
                 (y - effect.Info.Top) / effect.Scale);
-            effect.Engine.SpawnClickBurst(local, strength);
+            effect.Engine.SpawnClickBurst(local, strength, _settings);
             return;
         }
     }
@@ -880,17 +896,15 @@ public sealed class EffectHost : IDisposable
         {
             if (_monitorEffects[i].Enabled)
             {
-                _monitorEffects[i].Engine.Pulse(strength);
+                _monitorEffects[i].Engine.Pulse(strength, _settings);
             }
         }
     }
 
     private void SetTheme(ThemeKind kind)
     {
-        _settings.Theme = kind;
-        ApplySettings();
+        SwitchTheme(kind);
         _settingsWindow?.RefreshFromSettings();
-        _tray.SetCurrentTheme(kind);
     }
 
     private void Watch()

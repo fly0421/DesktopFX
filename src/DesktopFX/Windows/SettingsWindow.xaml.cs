@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DesktopFX.Engine;
 using DesktopFX.Interop;
@@ -29,6 +30,7 @@ public partial class SettingsWindow : Window
 
         InitializeComponent();
         RestoreWindowPlacement();
+        ApplyWindowIcon();
         ApplyUiTheme();
         BuildThemeChips();
         BuildMonitorRows();
@@ -127,30 +129,135 @@ public partial class SettingsWindow : Window
         return "Theme";
     }
 
+    private sealed record UiPalette(
+        string WindowBg, string Text, string SubText, string Accent,
+        string Card, string Line, string Chip, string ChipLine,
+        string NavBg, string NavHover, string NavSelected,
+        string ChipHover, string ChipSelected, string Track, string Knob,
+        string ButtonHover, string ButtonPressed, string Row, bool IsDark);
+
+    private static readonly UiPalette DarkPalette = new(
+        "#0F1115", "#E8ECF4", "#8B93A7", "#6EA8FE",
+        "#171A21", "#262B36", "#1D212B", "#2A3040",
+        "#12151C", "#1B1F29", "#22345A",
+        "#232833", "#22345A", "#2A3040", "#8B93A7",
+        "#252A36", "#2E3544", "#14171F", true);
+
+    private static readonly UiPalette LightPalette = new(
+        "#F4F6FB", "#1A1F2B", "#667085", "#3B82F6",
+        "#FFFFFF", "#E3E7F0", "#F0F2F8", "#D9DEEA",
+        "#ECEFF7", "#E3E8F4", "#DCE8FF",
+        "#E8ECF5", "#DCE8FF", "#D5DBE8", "#98A2B3",
+        "#E9EDF5", "#DDE3EE", "#F7F8FC", false);
+
+    private static readonly UiPalette GreenPalette = new(
+        "#EEF3EC", "#1D2B22", "#5E7367", "#2E9E62",
+        "#FFFFFF", "#DCE5DA", "#E7EFE5", "#D3E0D1",
+        "#E6EEE3", "#DDE8DA", "#CDE8D8",
+        "#E1EBDF", "#CDE8D8", "#CFDCCB", "#8AA396",
+        "#E3EDE0", "#D8E5D4", "#F4F8F2", false);
+
+    private static readonly UiPalette SunsetPalette = new(
+        "#1A1412", "#F4E8DE", "#B9A79A", "#FF9F5A",
+        "#241C18", "#3A2E27", "#2B211C", "#44362E",
+        "#211914", "#2A201A", "#4A2E1E",
+        "#33271F", "#4A2E1E", "#44362E", "#B9A79A",
+        "#33261E", "#3D2E24", "#1F1815", true);
+
+    private static readonly UiPalette OceanPalette = new(
+        "#0B1420", "#E4F1FF", "#8FA8C0", "#4FC3F7",
+        "#121F2E", "#22344A", "#172636", "#273C54",
+        "#0E1A28", "#162637", "#173F5C",
+        "#1D3042", "#173F5C", "#273C54", "#8FA8C0",
+        "#1B2D3F", "#233A50", "#0F1B29", true);
+
+    private static readonly UiPalette LavenderPalette = new(
+        "#F5F1FA", "#251E33", "#6E6185", "#8B5CF6",
+        "#FFFFFF", "#E6DDF4", "#F0EAF8", "#DFD3F0",
+        "#EFE8F7", "#E7DDF4", "#E2D5FB",
+        "#ECE3F6", "#E2D5FB", "#DDD2EE", "#9A8BB5",
+        "#EEE6F7", "#E4D9F2", "#F9F6FD", false);
+
+    private static readonly UiPalette MidnightPalette = new(
+        "#0B0F1A", "#E6ECFF", "#8B96B8", "#7C9EFF",
+        "#121829", "#232C45", "#182036", "#2A3452",
+        "#0E1424", "#172038", "#223262",
+        "#1D2742", "#223262", "#2A3452", "#8B96B8",
+        "#1D2740", "#263252", "#101625", true);
+
+    private static readonly UiPalette SakuraPalette = new(
+        "#FDF4F7", "#3A2230", "#8C6A7B", "#E85D9E",
+        "#FFFFFF", "#F2DCE5", "#FAE8EF", "#F0D2DF",
+        "#FBEFF4", "#F7E3EC", "#F9D7E6",
+        "#F7E5EE", "#F9D7E6", "#EFD5E0", "#A98A99",
+        "#F9E9F0", "#F2DAE5", "#FEF7FA", false);
+
+    private static readonly UiPalette ForestPalette = new(
+        "#0E1512", "#E3EFE7", "#93A99C", "#4ADE80",
+        "#14201A", "#24352C", "#18271F", "#2A4034",
+        "#101A15", "#18271F", "#1C4632",
+        "#1D3026", "#1C4632", "#2A4034", "#93A99C",
+        "#1C2E24", "#253B2F", "#111C16", true);
+
+    private static readonly UiPalette CoffeePalette = new(
+        "#F6F1EA", "#2E241C", "#7D6A58", "#B07D46",
+        "#FFFDF9", "#E8DED2", "#F1E9DF", "#E2D4C4",
+        "#F2ECE3", "#EBE2D6", "#EBD9C2",
+        "#EEE5D9", "#EBD9C2", "#E0D2C1", "#9C8772",
+        "#F1E9DE", "#E7DCCB", "#FAF6F0", false);
+
+    private static readonly UiPalette CyberPalette = new(
+        "#0A0A12", "#F0E9FF", "#9A8FB8", "#FF3DCB",
+        "#131120", "#2A2340", "#1A1629", "#332A50",
+        "#0E0C18", "#1A162C", "#3A1856",
+        "#221B38", "#3A1856", "#332A50", "#9A8FB8",
+        "#211A38", "#2C224A", "#100E1B", true);
+
+    private static readonly UiPalette AuroraPalette = new(
+        "#07161A", "#DFF7F4", "#82AFAE", "#2EE6C5",
+        "#0D2126", "#17363B", "#102B30", "#1C4449",
+        "#091D22", "#112A2F", "#0F4A4A",
+        "#143338", "#0F4A4A", "#1C4449", "#82AFAE",
+        "#123034", "#1A4145", "#0A1C21", true);
+
     private void ApplyUiTheme()
     {
-        bool light = _settings.UiTheme == UiTheme.Light;
+        UiPalette p = _settings.UiTheme switch
+        {
+            UiTheme.Light => LightPalette,
+            UiTheme.Green => GreenPalette,
+            UiTheme.Sunset => SunsetPalette,
+            UiTheme.Ocean => OceanPalette,
+            UiTheme.Lavender => LavenderPalette,
+            UiTheme.Midnight => MidnightPalette,
+            UiTheme.Sakura => SakuraPalette,
+            UiTheme.Forest => ForestPalette,
+            UiTheme.Coffee => CoffeePalette,
+            UiTheme.Cyber => CyberPalette,
+            UiTheme.Aurora => AuroraPalette,
+            _ => DarkPalette,
+        };
 
-        SetBrush("WindowBgBrush", light ? "#F4F6FB" : "#0F1115");
-        SetBrush("TextBrush", light ? "#1A1F2B" : "#E8ECF4");
-        SetBrush("SubTextBrush", light ? "#667085" : "#8B93A7");
-        SetBrush("AccentBrush", light ? "#3B82F6" : "#6EA8FE");
-        SetBrush("CardBrush", light ? "#FFFFFF" : "#171A21");
-        SetBrush("LineBrush", light ? "#E3E7F0" : "#262B36");
-        SetBrush("ChipBrush", light ? "#F0F2F8" : "#1D212B");
-        SetBrush("ChipLineBrush", light ? "#D9DEEA" : "#2A3040");
-        SetBrush("NavBgBrush", light ? "#ECEFF7" : "#12151C");
-        SetBrush("NavHoverBrush", light ? "#E3E8F4" : "#1B1F29");
-        SetBrush("NavSelectedBrush", light ? "#DCE8FF" : "#22345A");
-        SetBrush("ChipHoverBrush", light ? "#E8ECF5" : "#232833");
-        SetBrush("ChipSelectedBrush", light ? "#DCE8FF" : "#22345A");
-        SetBrush("TrackBrush", light ? "#D5DBE8" : "#2A3040");
-        SetBrush("KnobBrush", light ? "#98A2B3" : "#8B93A7");
-        SetBrush("ButtonHoverBrush", light ? "#E9EDF5" : "#252A36");
-        SetBrush("ButtonPressedBrush", light ? "#DDE3EE" : "#2E3544");
-        SetBrush("RowBrush", light ? "#F7F8FC" : "#14171F");
+        SetBrush("WindowBgBrush", p.WindowBg);
+        SetBrush("TextBrush", p.Text);
+        SetBrush("SubTextBrush", p.SubText);
+        SetBrush("AccentBrush", p.Accent);
+        SetBrush("CardBrush", p.Card);
+        SetBrush("LineBrush", p.Line);
+        SetBrush("ChipBrush", p.Chip);
+        SetBrush("ChipLineBrush", p.ChipLine);
+        SetBrush("NavBgBrush", p.NavBg);
+        SetBrush("NavHoverBrush", p.NavHover);
+        SetBrush("NavSelectedBrush", p.NavSelected);
+        SetBrush("ChipHoverBrush", p.ChipHover);
+        SetBrush("ChipSelectedBrush", p.ChipSelected);
+        SetBrush("TrackBrush", p.Track);
+        SetBrush("KnobBrush", p.Knob);
+        SetBrush("ButtonHoverBrush", p.ButtonHover);
+        SetBrush("ButtonPressedBrush", p.ButtonPressed);
+        SetBrush("RowBrush", p.Row);
 
-        ApplyTitleBarTheme(light);
+        ApplyTitleBarTheme(!p.IsDark);
     }
 
     private void SetBrush(string key, string hex)
@@ -177,11 +284,95 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void LoadTrayIconUi()
+    {
+        IconSnowflake.IsChecked = _settings.TrayIcon == TrayIconKind.Snowflake;
+        IconSparkle.IsChecked = _settings.TrayIcon == TrayIconKind.Sparkle;
+        IconFirefly.IsChecked = _settings.TrayIcon == TrayIconKind.Firefly;
+        IconLeaf.IsChecked = _settings.TrayIcon == TrayIconKind.Leaf;
+        IconBubble.IsChecked = _settings.TrayIcon == TrayIconKind.Bubble;
+        IconPlanet.IsChecked = _settings.TrayIcon == TrayIconKind.Planet;
+        IconMoon.IsChecked = _settings.TrayIcon == TrayIconKind.Moon;
+        IconCloud.IsChecked = _settings.TrayIcon == TrayIconKind.Cloud;
+        IconHeart.IsChecked = _settings.TrayIcon == TrayIconKind.Heart;
+        IconDiamond.IsChecked = _settings.TrayIcon == TrayIconKind.Diamond;
+        IconFlame.IsChecked = _settings.TrayIcon == TrayIconKind.Flame;
+        IconBolt.IsChecked = _settings.TrayIcon == TrayIconKind.Bolt;
+        ApplyWindowIcon();
+    }
+
+    private void ApplyWindowIcon()
+    {
+        string path = _settings.TrayIcon switch
+        {
+            TrayIconKind.Sparkle => "pack://application:,,,/icons/sparkle.ico",
+            TrayIconKind.Firefly => "pack://application:,,,/icons/firefly.ico",
+            TrayIconKind.Leaf => "pack://application:,,,/icons/leaf.ico",
+            TrayIconKind.Bubble => "pack://application:,,,/icons/bubble.ico",
+            TrayIconKind.Planet => "pack://application:,,,/icons/planet.ico",
+            TrayIconKind.Moon => "pack://application:,,,/icons/moon.ico",
+            TrayIconKind.Cloud => "pack://application:,,,/icons/cloud.ico",
+            TrayIconKind.Heart => "pack://application:,,,/icons/heart.ico",
+            TrayIconKind.Diamond => "pack://application:,,,/icons/diamond.ico",
+            TrayIconKind.Flame => "pack://application:,,,/icons/flame.ico",
+            TrayIconKind.Bolt => "pack://application:,,,/icons/bolt.ico",
+            _ => "pack://application:,,,/app.ico",
+        };
+
+        try
+        {
+            Icon = BitmapFrame.Create(new Uri(path));
+        }
+        catch
+        {
+            // 忽略,保留默认窗口图标
+        }
+    }
+
+    private void TrayIcon_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        TrayIconKind kind;
+        if (sender == IconSnowflake) kind = TrayIconKind.Snowflake;
+        else if (sender == IconSparkle) kind = TrayIconKind.Sparkle;
+        else if (sender == IconFirefly) kind = TrayIconKind.Firefly;
+        else if (sender == IconLeaf) kind = TrayIconKind.Leaf;
+        else if (sender == IconBubble) kind = TrayIconKind.Bubble;
+        else if (sender == IconPlanet) kind = TrayIconKind.Planet;
+        else if (sender == IconMoon) kind = TrayIconKind.Moon;
+        else if (sender == IconCloud) kind = TrayIconKind.Cloud;
+        else if (sender == IconHeart) kind = TrayIconKind.Heart;
+        else if (sender == IconDiamond) kind = TrayIconKind.Diamond;
+        else if (sender == IconFlame) kind = TrayIconKind.Flame;
+        else if (sender == IconBolt) kind = TrayIconKind.Bolt;
+        else return;
+
+        _settings.TrayIcon = kind;
+        ApplyWindowIcon();
+        _host.ApplySettings();
+    }
+
     private void UiTheme_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
 
-        _settings.UiTheme = UiLight.IsChecked == true ? UiTheme.Light : UiTheme.Dark;
+        _settings.UiTheme = sender switch
+        {
+            _ when sender == UiLight => UiTheme.Light,
+            _ when sender == UiGreen => UiTheme.Green,
+            _ when sender == UiSunset => UiTheme.Sunset,
+            _ when sender == UiOcean => UiTheme.Ocean,
+            _ when sender == UiLavender => UiTheme.Lavender,
+            _ when sender == UiMidnight => UiTheme.Midnight,
+            _ when sender == UiSakura => UiTheme.Sakura,
+            _ when sender == UiForest => UiTheme.Forest,
+            _ when sender == UiCoffee => UiTheme.Coffee,
+            _ when sender == UiCyber => UiTheme.Cyber,
+            _ when sender == UiAurora => UiTheme.Aurora,
+            _ => UiTheme.Dark,
+        };
+
         ApplyUiTheme();
         // 主题块与轮换块使用动态资源自动换色,不必重建;
         // 只刷新使用静态画刷的显示器行。
@@ -499,9 +690,19 @@ public partial class SettingsWindow : Window
 
         TrailToggle.IsChecked = _settings.TrailEnabled;
         TrailSizeSlider.Value = _settings.TrailSize;
+        TrailDensitySlider.Value = _settings.TrailDensity;
+        TrailLifeSlider.Value = _settings.TrailLife;
+        TrailOpacitySlider.Value = _settings.TrailOpacity;
         TrailSizeSlider.IsEnabled = _settings.TrailEnabled;
+        TrailDensitySlider.IsEnabled = _settings.TrailEnabled;
+        TrailLifeSlider.IsEnabled = _settings.TrailEnabled;
+        TrailOpacitySlider.IsEnabled = _settings.TrailEnabled;
 
         ClickToggle.IsChecked = _settings.ClickEffects;
+        ClickSizeSlider.Value = _settings.ClickBurstSize;
+        ClickCountSlider.Value = _settings.ClickBurstCount;
+        ClickSpeedSlider.Value = _settings.ClickBurstSpeed;
+        ClickLifeSlider.Value = _settings.ClickBurstLife;
 
         NightToggle.IsChecked = _settings.NightPauseEnabled;
         NightStartBox.Text = _settings.NightStart;
@@ -519,11 +720,17 @@ public partial class SettingsWindow : Window
         MusicToggle.IsChecked = _settings.MusicReactive;
         MusicSensitivitySlider.Value = _settings.MusicSensitivity;
         MusicSensitivityValue.Text = $"{_settings.MusicSensitivity:0.0}×";
+        MusicSizeSlider.Value = _settings.MusicBurstSize;
+        MusicCountSlider.Value = _settings.MusicBurstCount;
+        MusicLifeSlider.Value = _settings.MusicBurstLife;
         UpdateMusicStatus();
 
         PetToggle.IsChecked = _settings.PetEnabled;
         PetSizeSlider.Value = _settings.PetSize;
         PetSizeValue.Text = $"{_settings.PetSize:0}";
+        PetSpeedSlider.Value = _settings.PetFollowSpeed;
+        PetOpacitySlider.Value = _settings.PetOpacity;
+        PetTrailSlider.Value = _settings.PetTrailAmount;
 
         RotationToggle.IsChecked = _settings.ThemeRotationEnabled;
         RotLaunch.IsChecked = _settings.RotationInterval == RotationInterval.Launch;
@@ -532,6 +739,17 @@ public partial class SettingsWindow : Window
 
         UiDark.IsChecked = _settings.UiTheme == UiTheme.Dark;
         UiLight.IsChecked = _settings.UiTheme == UiTheme.Light;
+        UiGreen.IsChecked = _settings.UiTheme == UiTheme.Green;
+        UiSunset.IsChecked = _settings.UiTheme == UiTheme.Sunset;
+        UiOcean.IsChecked = _settings.UiTheme == UiTheme.Ocean;
+        UiLavender.IsChecked = _settings.UiTheme == UiTheme.Lavender;
+        UiMidnight.IsChecked = _settings.UiTheme == UiTheme.Midnight;
+        UiSakura.IsChecked = _settings.UiTheme == UiTheme.Sakura;
+        UiForest.IsChecked = _settings.UiTheme == UiTheme.Forest;
+        UiCoffee.IsChecked = _settings.UiTheme == UiTheme.Coffee;
+        UiCyber.IsChecked = _settings.UiTheme == UiTheme.Cyber;
+        UiAurora.IsChecked = _settings.UiTheme == UiTheme.Aurora;
+        LoadTrayIconUi();
 
         bool autoStart = AutostartService.IsEnabled();
         AutoStartToggle.IsChecked = autoStart;
@@ -557,6 +775,21 @@ public partial class SettingsWindow : Window
         WindValue.Text = $"{_settings.WindAngle:0}°";
         OpacityValue.Text = $"{_settings.Opacity * 100:0}%";
         TrailSizeValue.Text = $"{_settings.TrailSize:0.0}×";
+        TrailDensityValue.Text = $"{_settings.TrailDensity:0.0}×";
+        TrailLifeValue.Text = $"{_settings.TrailLife:0.0}×";
+        TrailOpacityValue.Text = $"{_settings.TrailOpacity * 100:0}%";
+        ClickSizeValue.Text = $"{_settings.ClickBurstSize:0.0}×";
+        ClickCountValue.Text = $"{_settings.ClickBurstCount:0.0}×";
+        ClickSpeedValue.Text = $"{_settings.ClickBurstSpeed:0.0}×";
+        ClickLifeValue.Text = $"{_settings.ClickBurstLife:0.0}×";
+        MusicSizeValue.Text = $"{_settings.MusicBurstSize:0.0}×";
+        MusicCountValue.Text = $"{_settings.MusicBurstCount:0.0}×";
+        MusicSensitivityValue.Text = $"{_settings.MusicSensitivity:0.0}×";
+        MusicLifeValue.Text = $"{_settings.MusicBurstLife:0.0}×";
+        PetSizeValue.Text = $"{_settings.PetSize:0}";
+        PetSpeedValue.Text = $"{_settings.PetFollowSpeed:0.0}×";
+        PetOpacityValue.Text = $"{_settings.PetOpacity * 100:0}%";
+        PetTrailValue.Text = $"{_settings.PetTrailAmount:0.0}×";
     }
 
     public void RefreshFromSettings()
@@ -567,7 +800,22 @@ public partial class SettingsWindow : Window
         ModeLayer.IsChecked = _settings.Mode == DisplayMode.DesktopLayer;
         ModeOverlay.IsChecked = _settings.Mode == DisplayMode.Overlay;
 
+        TrailToggle.IsChecked = _settings.TrailEnabled;
+        TrailSizeSlider.Value = _settings.TrailSize;
+        TrailDensitySlider.Value = _settings.TrailDensity;
+        TrailLifeSlider.Value = _settings.TrailLife;
+        TrailOpacitySlider.Value = _settings.TrailOpacity;
+        TrailSizeSlider.IsEnabled = _settings.TrailEnabled;
+        TrailDensitySlider.IsEnabled = _settings.TrailEnabled;
+        TrailLifeSlider.IsEnabled = _settings.TrailEnabled;
+        TrailOpacitySlider.IsEnabled = _settings.TrailEnabled;
+
         ClickToggle.IsChecked = _settings.ClickEffects;
+        ClickSizeSlider.Value = _settings.ClickBurstSize;
+        ClickCountSlider.Value = _settings.ClickBurstCount;
+        ClickSpeedSlider.Value = _settings.ClickBurstSpeed;
+        ClickLifeSlider.Value = _settings.ClickBurstLife;
+
         NightToggle.IsChecked = _settings.NightPauseEnabled;
         NightStartBox.Text = _settings.NightStart;
         NightEndBox.Text = _settings.NightEnd;
@@ -583,11 +831,17 @@ public partial class SettingsWindow : Window
         MusicToggle.IsChecked = _settings.MusicReactive;
         MusicSensitivitySlider.Value = _settings.MusicSensitivity;
         MusicSensitivityValue.Text = $"{_settings.MusicSensitivity:0.0}×";
+        MusicSizeSlider.Value = _settings.MusicBurstSize;
+        MusicCountSlider.Value = _settings.MusicBurstCount;
+        MusicLifeSlider.Value = _settings.MusicBurstLife;
         UpdateMusicStatus();
 
         PetToggle.IsChecked = _settings.PetEnabled;
         PetSizeSlider.Value = _settings.PetSize;
         PetSizeValue.Text = $"{_settings.PetSize:0}";
+        PetSpeedSlider.Value = _settings.PetFollowSpeed;
+        PetOpacitySlider.Value = _settings.PetOpacity;
+        PetTrailSlider.Value = _settings.PetTrailAmount;
 
         RotationToggle.IsChecked = _settings.ThemeRotationEnabled;
         RotLaunch.IsChecked = _settings.RotationInterval == RotationInterval.Launch;
@@ -596,6 +850,17 @@ public partial class SettingsWindow : Window
 
         UiDark.IsChecked = _settings.UiTheme == UiTheme.Dark;
         UiLight.IsChecked = _settings.UiTheme == UiTheme.Light;
+        UiGreen.IsChecked = _settings.UiTheme == UiTheme.Green;
+        UiSunset.IsChecked = _settings.UiTheme == UiTheme.Sunset;
+        UiOcean.IsChecked = _settings.UiTheme == UiTheme.Ocean;
+        UiLavender.IsChecked = _settings.UiTheme == UiTheme.Lavender;
+        UiMidnight.IsChecked = _settings.UiTheme == UiTheme.Midnight;
+        UiSakura.IsChecked = _settings.UiTheme == UiTheme.Sakura;
+        UiForest.IsChecked = _settings.UiTheme == UiTheme.Forest;
+        UiCoffee.IsChecked = _settings.UiTheme == UiTheme.Coffee;
+        UiCyber.IsChecked = _settings.UiTheme == UiTheme.Cyber;
+        UiAurora.IsChecked = _settings.UiTheme == UiTheme.Aurora;
+        LoadTrayIconUi();
 
         ApplyUiTheme();
         BuildThemeChips();
@@ -625,9 +890,27 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         if (sender is RadioButton chip && chip.Tag is ThemeKind kind)
         {
-            _settings.Theme = kind;
-            _host.ApplySettings();
+            _host.SwitchTheme(kind);
+            RefreshParticleTrailValues();
         }
+    }
+
+    private void RefreshParticleTrailValues()
+    {
+        _loading = true;
+
+        SizeSlider.Value = _settings.SizeScale;
+        DensitySlider.Value = _settings.Density;
+        SpeedSlider.Value = _settings.Speed;
+        WindSlider.Value = _settings.WindAngle;
+        OpacitySlider.Value = _settings.Opacity;
+        TrailSizeSlider.Value = _settings.TrailSize;
+        TrailDensitySlider.Value = _settings.TrailDensity;
+        TrailLifeSlider.Value = _settings.TrailLife;
+        TrailOpacitySlider.Value = _settings.TrailOpacity;
+
+        UpdateLabels();
+        _loading = false;
     }
 
     private void SizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -685,6 +968,9 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         _settings.TrailEnabled = TrailToggle.IsChecked == true;
         TrailSizeSlider.IsEnabled = _settings.TrailEnabled;
+        TrailDensitySlider.IsEnabled = _settings.TrailEnabled;
+        TrailLifeSlider.IsEnabled = _settings.TrailEnabled;
+        TrailOpacitySlider.IsEnabled = _settings.TrailEnabled;
         _host.ApplySettings();
     }
 
@@ -696,10 +982,165 @@ public partial class SettingsWindow : Window
         _host.ApplySettings();
     }
 
+    private void TrailDensitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.TrailDensity = Math.Round(TrailDensitySlider.Value, 2);
+        TrailDensityValue.Text = $"{_settings.TrailDensity:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void TrailLifeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.TrailLife = Math.Round(TrailLifeSlider.Value, 2);
+        TrailLifeValue.Text = $"{_settings.TrailLife:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void TrailOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.TrailOpacity = Math.Round(TrailOpacitySlider.Value, 2);
+        TrailOpacityValue.Text = $"{_settings.TrailOpacity * 100:0}%";
+        _host.ApplySettings();
+    }
+
+    private void ResetParticleParams_Click(object sender, RoutedEventArgs e)
+    {
+        _loading = true;
+
+        _settings.SizeScale = 1.0;
+        _settings.Density = 140;
+        _settings.Speed = 1.0;
+        _settings.WindAngle = 15;
+        _settings.Opacity = 0.9;
+        _settings.Fps = 60;
+
+        SizeSlider.Value = _settings.SizeScale;
+        DensitySlider.Value = _settings.Density;
+        SpeedSlider.Value = _settings.Speed;
+        WindSlider.Value = _settings.WindAngle;
+        OpacitySlider.Value = _settings.Opacity;
+        Fps60.IsChecked = true;
+
+        UpdateLabels();
+        _loading = false;
+        _host.ApplySettings();
+    }
+
+    private void ResetTrailParams_Click(object sender, RoutedEventArgs e)
+    {
+        _loading = true;
+
+        _settings.TrailSize = 1.0;
+        _settings.TrailDensity = 1.0;
+        _settings.TrailLife = 1.0;
+        _settings.TrailOpacity = 1.0;
+
+        TrailSizeSlider.Value = _settings.TrailSize;
+        TrailDensitySlider.Value = _settings.TrailDensity;
+        TrailLifeSlider.Value = _settings.TrailLife;
+        TrailOpacitySlider.Value = _settings.TrailOpacity;
+
+        UpdateLabels();
+        _loading = false;
+        _host.ApplySettings();
+    }
+
+    private void ResetClickParams_Click(object sender, RoutedEventArgs e)
+    {
+        _loading = true;
+
+        _settings.ClickBurstSize = 1.0;
+        _settings.ClickBurstCount = 1.0;
+        _settings.ClickBurstSpeed = 1.0;
+        _settings.ClickBurstLife = 1.0;
+
+        ClickSizeSlider.Value = _settings.ClickBurstSize;
+        ClickCountSlider.Value = _settings.ClickBurstCount;
+        ClickSpeedSlider.Value = _settings.ClickBurstSpeed;
+        ClickLifeSlider.Value = _settings.ClickBurstLife;
+
+        UpdateLabels();
+        _loading = false;
+        _host.ApplySettings();
+    }
+
+    private void ResetMusicParams_Click(object sender, RoutedEventArgs e)
+    {
+        _loading = true;
+
+        _settings.MusicSensitivity = 1.0;
+        _settings.MusicBurstSize = 1.0;
+        _settings.MusicBurstCount = 1.0;
+        _settings.MusicBurstLife = 1.0;
+
+        MusicSensitivitySlider.Value = _settings.MusicSensitivity;
+        MusicSizeSlider.Value = _settings.MusicBurstSize;
+        MusicCountSlider.Value = _settings.MusicBurstCount;
+        MusicLifeSlider.Value = _settings.MusicBurstLife;
+
+        UpdateLabels();
+        _loading = false;
+        _host.ApplySettings();
+    }
+
+    private void ResetPetParams_Click(object sender, RoutedEventArgs e)
+    {
+        _loading = true;
+
+        _settings.PetSize = 18;
+        _settings.PetFollowSpeed = 1.0;
+        _settings.PetOpacity = 1.0;
+        _settings.PetTrailAmount = 1.0;
+
+        PetSizeSlider.Value = _settings.PetSize;
+        PetSpeedSlider.Value = _settings.PetFollowSpeed;
+        PetOpacitySlider.Value = _settings.PetOpacity;
+        PetTrailSlider.Value = _settings.PetTrailAmount;
+
+        UpdateLabels();
+        _loading = false;
+        _host.ApplySettings();
+    }
+
     private void ClickToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
         _settings.ClickEffects = ClickToggle.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void ClickSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.ClickBurstSize = Math.Round(ClickSizeSlider.Value, 2);
+        ClickSizeValue.Text = $"{_settings.ClickBurstSize:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void ClickCountSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.ClickBurstCount = Math.Round(ClickCountSlider.Value, 2);
+        ClickCountValue.Text = $"{_settings.ClickBurstCount:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void ClickSpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.ClickBurstSpeed = Math.Round(ClickSpeedSlider.Value, 2);
+        ClickSpeedValue.Text = $"{_settings.ClickBurstSpeed:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void ClickLifeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.ClickBurstLife = Math.Round(ClickLifeSlider.Value, 2);
+        ClickLifeValue.Text = $"{_settings.ClickBurstLife:0.0}×";
         _host.ApplySettings();
     }
 
@@ -889,6 +1330,30 @@ public partial class SettingsWindow : Window
         _host.ApplySettings();
     }
 
+    private void MusicSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.MusicBurstSize = Math.Round(MusicSizeSlider.Value, 2);
+        MusicSizeValue.Text = $"{_settings.MusicBurstSize:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void MusicCountSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.MusicBurstCount = Math.Round(MusicCountSlider.Value, 2);
+        MusicCountValue.Text = $"{_settings.MusicBurstCount:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void MusicLifeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.MusicBurstLife = Math.Round(MusicLifeSlider.Value, 2);
+        MusicLifeValue.Text = $"{_settings.MusicBurstLife:0.0}×";
+        _host.ApplySettings();
+    }
+
     private void UpdateMusicStatus()
     {
         MusicStatusText.Text = _host.AudioStatus;
@@ -906,6 +1371,30 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         _settings.PetSize = Math.Round(PetSizeSlider.Value);
         PetSizeValue.Text = $"{_settings.PetSize:0}";
+        _host.ApplySettings();
+    }
+
+    private void PetSpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.PetFollowSpeed = Math.Round(PetSpeedSlider.Value, 2);
+        PetSpeedValue.Text = $"{_settings.PetFollowSpeed:0.0}×";
+        _host.ApplySettings();
+    }
+
+    private void PetOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.PetOpacity = Math.Round(PetOpacitySlider.Value, 2);
+        PetOpacityValue.Text = $"{_settings.PetOpacity * 100:0}%";
+        _host.ApplySettings();
+    }
+
+    private void PetTrailSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.PetTrailAmount = Math.Round(PetTrailSlider.Value, 2);
+        PetTrailValue.Text = $"{_settings.PetTrailAmount:0.0}×";
         _host.ApplySettings();
     }
 

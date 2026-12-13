@@ -143,26 +143,29 @@ public sealed class ParticleEngine
         }
         else
         {
-            const double stiffness = 90.0;
-            const double damping = 14.0;
+            double followScale = Math.Clamp(settings.PetFollowSpeed, 0.3, 3.0);
+            double stiffness = 90.0 * followScale;
+            double damping = 14.0 * followScale;
             _pet.VX += (dx * stiffness - _pet.VX * damping) * dt;
             _pet.VY += (dy * stiffness - _pet.VY * damping) * dt;
             _pet.X += _pet.VX * dt;
             _pet.Y += _pet.VY * dt;
         }
 
+        double opacity = Math.Clamp(settings.PetOpacity, 0.1, 1.0);
         _pet.Size = Math.Max(3.0, settings.PetSize * 0.45);
-        _pet.Alpha = 0.75 + 0.25 * Math.Sin(_time * 5.0);
+        _pet.Alpha = (0.75 + 0.25 * Math.Sin(_time * 5.0)) * opacity;
         _pet.Rotation += dt * 1.5;
 
         double speed = Math.Sqrt(_pet.VX * _pet.VX + _pet.VY * _pet.VY);
-        if (speed > 80 && _rng.NextDouble() < 0.35)
+        double trailChance = 0.35 * Math.Clamp(settings.PetTrailAmount, 0.2, 3.0);
+        if (speed > 80 && _rng.NextDouble() < Math.Min(1.0, trailChance))
         {
-            SpawnPetTrail();
+            SpawnPetTrail(opacity);
         }
     }
 
-    private void SpawnPetTrail()
+    private void SpawnPetTrail(double opacity)
     {
         if (_trails.Count > 850) return;
 
@@ -176,8 +179,8 @@ public sealed class ParticleEngine
             Size = Math.Max(1.2, _pet.Size * 0.4),
             Color = _pet.Color,
             Shape = _theme.TrailShape,
-            BaseAlpha = 0.6,
-            Alpha = 0.6,
+            BaseAlpha = 0.6 * opacity,
+            Alpha = 0.6 * opacity,
             Life = life,
             MaxLife = life,
             IsTrail = true,
@@ -599,7 +602,8 @@ public sealed class ParticleEngine
         }
 
         double speed = dt > 0.0001 ? distance / dt : 0;
-        int steps = Math.Clamp((int)(distance / 6.0), 1, 12);
+        double density = Math.Clamp(settings.TrailDensity, 0.2, 3.0);
+        int steps = Math.Clamp((int)Math.Round(distance / 6.0 * density), 1, 24);
 
         for (int i = 0; i < steps; i++)
         {
@@ -618,7 +622,8 @@ public sealed class ParticleEngine
         if (_trails.Count > 800) _trails.RemoveAt(0);
 
         var theme = _theme;
-        double life = Rand(0.35, 0.75);
+        double life = Rand(0.35, 0.75) * Math.Clamp(settings.TrailLife, 0.3, 2.0);
+        double opacity = Math.Clamp(settings.TrailOpacity, 0.1, 1.0);
         double size = Rand(theme.MinSize, theme.MaxSize) * 0.9 * Math.Clamp(settings.TrailSize, 0.2, 3.0);
         uint color = theme.TrailColors.Length > 0
             ? theme.TrailColors[_rng.Next(theme.TrailColors.Length)]
@@ -633,7 +638,7 @@ public sealed class ParticleEngine
             Size = size,
             Color = color,
             Shape = theme.TrailShape,
-            BaseAlpha = Rand(0.55, 1.0),
+            BaseAlpha = Rand(0.55, 1.0) * opacity,
             Alpha = 1,
             Life = life,
             MaxLife = life,
@@ -670,19 +675,23 @@ public sealed class ParticleEngine
     }
 
     /// <summary>鼠标按下时的粒子爆发。</summary>
-    public void SpawnClickBurst(CursorInfo cursor, double strength)
+    public void SpawnClickBurst(CursorInfo cursor, double strength, AppSettings settings)
     {
         if (!cursor.Valid) return;
 
         var theme = _theme;
-        int count = Math.Clamp((int)Math.Round(26 * strength), 6, 90);
+        double countScale = Math.Clamp(settings.ClickBurstCount, 0.2, 3.0);
+        double sizeScale = Math.Clamp(settings.ClickBurstSize, 0.3, 3.0);
+        double speedScale = Math.Clamp(settings.ClickBurstSpeed, 0.3, 3.0);
+        double lifeScale = Math.Clamp(settings.ClickBurstLife, 0.3, 2.0);
+        int count = Math.Clamp((int)Math.Round(26 * strength * countScale), 4, 240);
 
         for (int i = 0; i < count; i++)
         {
             double angle = i * Math.PI * 2.0 / count + Rand(-0.18, 0.18);
-            double speed = Rand(80, 260) * Math.Clamp(strength, 0.6, 2.0);
-            double life = Rand(0.45, 0.95);
-            double size = Rand(theme.MinSize, theme.MaxSize) * 1.05;
+            double speed = Rand(80, 260) * Math.Clamp(strength, 0.6, 2.0) * speedScale;
+            double life = Rand(0.45, 0.95) * lifeScale;
+            double size = Rand(theme.MinSize, theme.MaxSize) * 1.05 * sizeScale;
             uint color = theme.TrailColors.Length > 0
                 ? theme.TrailColors[_rng.Next(theme.TrailColors.Length)]
                 : theme.Colors[0];
@@ -715,25 +724,29 @@ public sealed class ParticleEngine
     }
 
     /// <summary>音乐节拍脉冲:在屏幕随机位置炸开粒子。</summary>
-    public void Pulse(double strength)
+    public void Pulse(double strength, AppSettings settings)
     {
         if (_lastWidth < 2 || _lastHeight < 2) return;
 
         strength = Math.Clamp(strength, 0.3, 3.0);
         int bursts = strength > 1.4 ? 3 : 2;
 
+        double countScale = Math.Clamp(settings.MusicBurstCount, 0.2, 3.0);
+        double sizeScale = Math.Clamp(settings.MusicBurstSize, 0.3, 3.0);
+        double lifeScale = Math.Clamp(settings.MusicBurstLife, 0.3, 2.0);
+
         for (int burst = 0; burst < bursts; burst++)
         {
             double centerX = Rand(0, _lastWidth);
             double centerY = Rand(0, _lastHeight);
-            int count = Math.Clamp((int)Math.Round(14 * strength), 6, 44);
+            int count = Math.Clamp((int)Math.Round(14 * strength * countScale), 4, 132);
 
             for (int i = 0; i < count; i++)
             {
                 double angle = Rand(0, Math.PI * 2);
                 double speed = Rand(40, 180) * strength;
-                double life = Rand(0.5, 1.0);
-                double size = Rand(_theme.MinSize, _theme.MaxSize) * 1.1;
+                double life = Rand(0.5, 1.0) * lifeScale;
+                double size = Rand(_theme.MinSize, _theme.MaxSize) * 1.1 * sizeScale;
                 uint color = _theme.TrailColors.Length > 0
                     ? _theme.TrailColors[_rng.Next(_theme.TrailColors.Length)]
                     : _theme.Colors[0];

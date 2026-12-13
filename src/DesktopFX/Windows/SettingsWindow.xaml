@@ -383,6 +383,8 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="粒子参数" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="粒子与轨迹参数按主题分别记忆,切换主题时自动恢复"
+                                           Style="{StaticResource Hint}" Margin="0,0,0,10"/>
 
                                 <Grid Margin="0,2">
                                     <Grid.ColumnDefinitions>
@@ -480,6 +482,11 @@
                                                      Checked="Fps_Checked"/>
                                     </StackPanel>
                                 </Grid>
+
+                                <Button Content="恢复默认" Style="{StaticResource GhostButton}"
+                                        Padding="10,5" FontSize="12"
+                                        HorizontalAlignment="Right" Margin="0,12,0,0"
+                                        Click="ResetParticleParams_Click"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -494,7 +501,8 @@
                                 <Grid>
                                     <StackPanel>
                                         <TextBlock Text="鼠标轨迹" FontSize="15" FontWeight="SemiBold"/>
-                                        <TextBlock Text="鼠标移动时留下流光(独立于上方总开关)" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                        <TextBlock Text="鼠标移动时留下流光,大小、密度、长度、透明度可调(独立于上方总开关)"
+                                                   Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <CheckBox x:Name="TrailToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
                                               Style="{StaticResource Switch}"
@@ -516,6 +524,56 @@
                                                TextAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
 
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="轨迹密度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="TrailDensitySlider" Grid.Column="1" Minimum="0.2" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="TrailDensitySlider_ValueChanged"/>
+                                    <TextBlock x:Name="TrailDensityValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="轨迹长度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="TrailLifeSlider" Grid.Column="1" Minimum="0.3" Maximum="2"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="TrailLifeSlider_ValueChanged"/>
+                                    <TextBlock x:Name="TrailLifeValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="轨迹透明度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="TrailOpacitySlider" Grid.Column="1" Minimum="0.1" Maximum="1"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="TrailOpacitySlider_ValueChanged"/>
+                                    <TextBlock x:Name="TrailOpacityValue" Grid.Column="2" Text="100%"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Button Content="恢复默认" Style="{StaticResource GhostButton}"
+                                        Padding="10,5" FontSize="12"
+                                        HorizontalAlignment="Right" Margin="0,12,0,0"
+                                        Click="ResetTrailParams_Click"/>
+
                                 <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,12"/>
 
                                 <Grid>
@@ -527,6 +585,71 @@
                                               Style="{StaticResource Switch}"
                                               Checked="ClickToggle_Changed" Unchecked="ClickToggle_Changed"/>
                                 </Grid>
+
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="粒子大小" VerticalAlignment="Center"/>
+                                    <Slider x:Name="ClickSizeSlider" Grid.Column="1" Minimum="0.3" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="ClickSizeSlider_ValueChanged"/>
+                                    <TextBlock x:Name="ClickSizeValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="粒子数量" VerticalAlignment="Center"/>
+                                    <Slider x:Name="ClickCountSlider" Grid.Column="1" Minimum="0.2" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="ClickCountSlider_ValueChanged"/>
+                                    <TextBlock x:Name="ClickCountValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="扩散速度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="ClickSpeedSlider" Grid.Column="1" Minimum="0.3" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="ClickSpeedSlider_ValueChanged"/>
+                                    <TextBlock x:Name="ClickSpeedValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="持续时间" VerticalAlignment="Center"/>
+                                    <Slider x:Name="ClickLifeSlider" Grid.Column="1" Minimum="0.3" Maximum="2"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="ClickLifeSlider_ValueChanged"/>
+                                    <TextBlock x:Name="ClickLifeValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Button Content="恢复默认" Style="{StaticResource GhostButton}"
+                                        Padding="10,5" FontSize="12"
+                                        HorizontalAlignment="Right" Margin="0,12,0,0"
+                                        Click="ResetClickParams_Click"/>
                             </StackPanel>
                         </Border>
 
@@ -556,6 +679,56 @@
                                                Foreground="{DynamicResource SubTextBrush}"
                                                TextAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="粒子大小" VerticalAlignment="Center"/>
+                                    <Slider x:Name="MusicSizeSlider" Grid.Column="1" Minimum="0.3" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="MusicSizeSlider_ValueChanged"/>
+                                    <TextBlock x:Name="MusicSizeValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="粒子数量" VerticalAlignment="Center"/>
+                                    <Slider x:Name="MusicCountSlider" Grid.Column="1" Minimum="0.2" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="MusicCountSlider_ValueChanged"/>
+                                    <TextBlock x:Name="MusicCountValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="持续时间" VerticalAlignment="Center"/>
+                                    <Slider x:Name="MusicLifeSlider" Grid.Column="1" Minimum="0.3" Maximum="2"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="MusicLifeSlider_ValueChanged"/>
+                                    <TextBlock x:Name="MusicLifeValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Button Content="恢复默认" Style="{StaticResource GhostButton}"
+                                        Padding="10,5" FontSize="12"
+                                        HorizontalAlignment="Right" Margin="0,12,0,0"
+                                        Click="ResetMusicParams_Click"/>
 
                                 <TextBlock x:Name="MusicStatusText" Text="未启用"
                                            Style="{StaticResource Hint}" Margin="0,8,0,0"/>
@@ -589,6 +762,56 @@
                                                Foreground="{DynamicResource SubTextBrush}"
                                                TextAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="跟随速度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="PetSpeedSlider" Grid.Column="1" Minimum="0.3" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="PetSpeedSlider_ValueChanged"/>
+                                    <TextBlock x:Name="PetSpeedValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="光灵亮度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="PetOpacitySlider" Grid.Column="1" Minimum="0.1" Maximum="1"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="PetOpacitySlider_ValueChanged"/>
+                                    <TextBlock x:Name="PetOpacityValue" Grid.Column="2" Text="100%"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="拖尾强度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="PetTrailSlider" Grid.Column="1" Minimum="0.2" Maximum="3"
+                                            Value="1" Style="{StaticResource SlimSlider}"
+                                            ValueChanged="PetTrailSlider_ValueChanged"/>
+                                    <TextBlock x:Name="PetTrailValue" Grid.Column="2" Text="1.0×"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Button Content="恢复默认" Style="{StaticResource GhostButton}"
+                                        Padding="10,5" FontSize="12"
+                                        HorizontalAlignment="Right" Margin="0,12,0,0"
+                                        Click="ResetPetParams_Click"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -736,14 +959,128 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="界面主题" Style="{StaticResource SectionTitle}"/>
-                                <StackPanel Orientation="Horizontal">
+                                <WrapPanel>
                                     <RadioButton x:Name="UiDark" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
-                                                 Content="深色主题" Margin="0,0,8,0" Checked="UiTheme_Checked"/>
+                                                 Content="深色" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
                                     <RadioButton x:Name="UiLight" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
-                                                 Content="白色主题" Checked="UiTheme_Checked"/>
-                                </StackPanel>
+                                                 Content="白色" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiGreen" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="护眼绿" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiSunset" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="暖阳" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiOcean" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="深海" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiLavender" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="薰衣草" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiMidnight" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="午夜蓝" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiSakura" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="樱花" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiForest" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="森林" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiCoffee" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="咖啡" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiCyber" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="赛博" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                    <RadioButton x:Name="UiAurora" GroupName="UiTheme" Style="{StaticResource ChipRadio}"
+                                                 Content="极光" Margin="0,0,8,8" Checked="UiTheme_Checked"/>
+                                </WrapPanel>
                                 <TextBlock Text="仅影响设置界面,不影响桌面特效。"
-                                           Style="{StaticResource Hint}" Margin="0,8,0,0"/>
+                                           Style="{StaticResource Hint}" Margin="0,0,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="托盘图标" Style="{StaticResource SectionTitle}"/>
+                                <WrapPanel>
+                                    <RadioButton x:Name="IconSnowflake" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/app.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="雪花" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconSparkle" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/sparkle.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="星芒" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconFirefly" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/firefly.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="萤火" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconLeaf" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/leaf.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="叶子" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconBubble" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/bubble.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="泡泡" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconPlanet" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/planet.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="星球" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconMoon" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/moon.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="月亮" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconCloud" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/cloud.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="云朵" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconHeart" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/heart.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="爱心" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconDiamond" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/diamond.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="钻石" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconFlame" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/flame.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="火焰" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="IconBolt" GroupName="TrayIcon" Style="{StaticResource ChipRadio}"
+                                                 Margin="0,0,8,8" Checked="TrayIcon_Checked">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="pack://application:,,,/icons/bolt.ico" Width="18" Height="18" Margin="0,0,6,0"/>
+                                            <TextBlock Text="闪电" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </WrapPanel>
+                                <TextBlock Text="只改变系统托盘里显示的图标。"
+                                           Style="{StaticResource Hint}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Border>
 
