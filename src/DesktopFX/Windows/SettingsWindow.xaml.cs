@@ -183,8 +183,8 @@ public partial class SettingsWindow : Window
 
         _settings.UiTheme = UiLight.IsChecked == true ? UiTheme.Light : UiTheme.Dark;
         ApplyUiTheme();
-        BuildThemeChips();
-        BuildRotationChips();
+        // 主题块与轮换块使用动态资源自动换色,不必重建;
+        // 只刷新使用静态画刷的显示器行。
         BuildMonitorRows();
         _host.ApplySettings();
     }
@@ -437,7 +437,6 @@ public partial class SettingsWindow : Window
     {
         ThemePanel.Children.Clear();
         var chipStyle = (Style)FindResource("ChipRadio");
-        var textBrush = (Brush)FindResource("TextBrush");
 
         foreach (ThemeKind kind in ThemeCatalog.Order)
         {
@@ -463,7 +462,6 @@ public partial class SettingsWindow : Window
             {
                 Text = definition.Name,
                 FontSize = 12.5,
-                Foreground = textBrush,
                 VerticalAlignment = VerticalAlignment.Center,
             });
 
@@ -546,6 +544,7 @@ public partial class SettingsWindow : Window
         Fps30.IsChecked = _settings.Fps == 30;
         Fps60.IsChecked = _settings.Fps == 60;
         Fps120.IsChecked = _settings.Fps == 120;
+        Fps240.IsChecked = _settings.Fps == 240;
 
         UpdateLabels();
     }
@@ -674,7 +673,10 @@ public partial class SettingsWindow : Window
     private void Fps_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        _settings.Fps = sender == Fps30 ? 30 : sender == Fps120 ? 120 : 60;
+        _settings.Fps = sender == Fps30 ? 30
+            : sender == Fps120 ? 120
+            : sender == Fps240 ? 240
+            : 60;
         _host.ApplySettings();
     }
 

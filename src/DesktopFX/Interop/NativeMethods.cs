@@ -105,6 +105,36 @@ internal static class NativeMethods
     [DllImport("psapi.dll")]
     public static extern bool EmptyWorkingSet(IntPtr hProcess);
 
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetDC(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+    [DllImport("gdi32.dll")]
+    public static extern int GetDeviceCaps(IntPtr hdc, int nIndex);
+
+    public const int VREFRESH = 116;
+
+    [DllImport("winmm.dll")]
+    public static extern uint timeBeginPeriod(uint uPeriod);
+
+    [DllImport("winmm.dll")]
+    public static extern uint timeEndPeriod(uint uPeriod);
+
+    public delegate void MultimediaTimerCallback(
+        uint id, uint msg, IntPtr user, IntPtr param1, IntPtr param2);
+
+    [DllImport("winmm.dll")]
+    public static extern uint timeSetEvent(
+        uint uDelay, uint uResolution, MultimediaTimerCallback lpTimeProc,
+        IntPtr dwUser, uint fuEvent);
+
+    [DllImport("winmm.dll")]
+    public static extern uint timeKillEvent(uint uTimerID);
+
+    public const uint TIME_PERIODIC = 0x0001;
+
     public const int MONITOR_DEFAULTTONEAREST = 2;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 

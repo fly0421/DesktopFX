@@ -472,8 +472,11 @@
                                         <RadioButton x:Name="Fps60" GroupName="Fps" Margin="0,0,6,0"
                                                      Style="{StaticResource ChipRadio}" Content="60"
                                                      Checked="Fps_Checked"/>
-                                        <RadioButton x:Name="Fps120" GroupName="Fps"
+                                        <RadioButton x:Name="Fps120" GroupName="Fps" Margin="0,0,6,0"
                                                      Style="{StaticResource ChipRadio}" Content="120"
+                                                     Checked="Fps_Checked"/>
+                                        <RadioButton x:Name="Fps240" GroupName="Fps"
+                                                     Style="{StaticResource ChipRadio}" Content="240"
                                                      Checked="Fps_Checked"/>
                                     </StackPanel>
                                 </Grid>

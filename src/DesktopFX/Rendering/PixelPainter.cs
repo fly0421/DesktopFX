@@ -5,6 +5,13 @@ using DesktopFX.Engine;
 
 namespace DesktopFX.Rendering;
 
+internal enum GlowFilter
+{
+    All,
+    Only,
+    Exclude,
+}
+
 /// <summary>
 /// 直接把粒子画进 WriteableBitmap 的 BGRA 缓冲区(Pbgra32,预乘 Alpha)。
 /// </summary>
@@ -22,29 +29,45 @@ internal static unsafe class PixelPainter
         IReadOnlyList<Particle> trails,
         Particle? pet = null,
         double offsetX = 0,
-        double offsetY = 0)
+        double offsetY = 0,
+        GlowFilter glowFilter = GlowFilter.All)
     {
         Rect dirty = Rect.Empty;
 
         for (int i = 0; i < ambient.Count; i++)
         {
+            if (!IncludeShape(ambient[i].Shape, glowFilter)) continue;
+
             dirty = Rect.Union(dirty,
                 DrawParticle(buffer, width, height, stride, scale, sizeScale, opacity, ambient[i], offsetX, offsetY));
         }
 
         for (int i = 0; i < trails.Count; i++)
         {
+            if (!IncludeShape(trails[i].Shape, glowFilter)) continue;
+
             dirty = Rect.Union(dirty,
                 DrawParticle(buffer, width, height, stride, scale, sizeScale, opacity, trails[i], offsetX, offsetY));
         }
 
-        if (pet != null)
+        if (pet != null && IncludeShape(pet.Shape, glowFilter))
         {
             dirty = Rect.Union(dirty,
                 DrawParticle(buffer, width, height, stride, scale, sizeScale, opacity, pet, offsetX, offsetY));
         }
 
         return dirty;
+    }
+
+    internal static bool IncludeShape(ShapeKind shape, GlowFilter filter)
+    {
+        bool isGlow = shape == ShapeKind.Glow;
+        return filter switch
+        {
+            GlowFilter.Only => isGlow,
+            GlowFilter.Exclude => !isGlow,
+            _ => true,
+        };
     }
 
     private static Rect DrawParticle(
@@ -108,12 +131,29 @@ internal static unsafe class PixelPainter
         return Box(x0, y0, x1, y1);
     }
 
+    private const int FalloffSize = 1024;
+    private static readonly float[] Falloff13 = BuildFalloff(1.3);
+    private static readonly float[] Falloff22 = BuildFalloff(2.2);
+
+    private static float[] BuildFalloff(double power)
+    {
+        var table = new float[FalloffSize + 1];
+        for (int i = 0; i <= FalloffSize; i++)
+        {
+            table[i] = (float)Math.Pow(i / (double)FalloffSize, power);
+        }
+
+        return table;
+    }
+
     private static Rect DrawGlow(
         uint* buffer, int width, int height, int stride,
         double cx, double cy, double radius, uint color, double alpha)
     {
-        Rect halo = DrawSoftCircle(buffer, width, height, stride, cx, cy, radius * 2.6, color, alpha * 0.35, 2.2);
-        Rect core = DrawSoftCircle(buffer, width, height, stride, cx, cy, radius, color, alpha, 1.3);
+        Rect halo = DrawSoftCircle(buffer, width, height, stride, cx, cy,
+            radius * 2.6, color, alpha * 0.35, 2.2);
+        Rect core = DrawSoftCircle(buffer, width, height, stride, cx, cy,
+            radius, color, alpha, 1.3);
         return Rect.Union(halo, core);
     }
 
@@ -121,24 +161,60 @@ internal static unsafe class PixelPainter
         uint* buffer, int width, int height, int stride,
         double cx, double cy, double radius, uint color, double alpha, double power)
     {
-        if (!Clip(cx, cy, radius, width, height, out int x0, out int y0, out int x1, out int y1))
+        int colorAlpha = (int)((color >> 24) & 0xFF);
+        if (colorAlpha <= 0 || alpha <= 0) return Rect.Empty;
+
+        // 外圈覆盖率低到混合后为 0 的像素不必绘制,直接收缩采样半径
+        double minCoverage = 1.0 / colorAlpha - 0.5 / 255.0;
+        if (minCoverage <= 0) minCoverage = 0;
+
+        double tMin = Math.Pow(Math.Min(1.0, minCoverage / alpha), 1.0 / power);
+        if (tMin >= 1.0) return Rect.Empty;
+
+        double visibleRadius = radius * Math.Sqrt(1.0 - tMin);
+        if (!Clip(cx, cy, visibleRadius, width, height, out int x0, out int y0, out int x1, out int y1))
             return Rect.Empty;
 
         double inv = 1.0 / (radius * radius);
+        float[]? lut = Math.Abs(power - 1.3) < 0.01 ? Falloff13
+            : Math.Abs(power - 2.2) < 0.01 ? Falloff22
+            : null;
 
         for (int y = y0; y <= y1; y++)
         {
             double dy = y + 0.5 - cy;
+            double dy2 = dy * dy;
             uint* row = buffer + y * stride;
+
+            double dx = x0 + 0.5 - cx;
+            double d2 = (dx * dx + dy2) * inv;
+            double d2Step = (2 * dx + 1) * inv;
+            double d2Step2 = 2 * inv;
 
             for (int x = x0; x <= x1; x++)
             {
-                double dx = x + 0.5 - cx;
-                double d2 = (dx * dx + dy * dy) * inv;
-                if (d2 >= 1) continue;
+                if (d2 < 1)
+                {
+                    double t = 1 - d2;
+                    double coverage;
+                    if (lut != null)
+                    {
+                        int index = (int)(t * FalloffSize);
+                        if (index < 0) index = 0;
+                        else if (index > FalloffSize) index = FalloffSize;
+                        coverage = lut[index];
+                    }
+                    else
+                    {
+                        coverage = Math.Pow(t, power);
+                    }
 
-                double coverage = Math.Pow(1 - d2, power);
-                Blend(row + x, color, coverage * alpha);
+                    coverage *= alpha;
+                    if (coverage > 0) Blend(row + x, color, coverage);
+                }
+
+                d2 += d2Step;
+                d2Step += d2Step2;
             }
         }
 
@@ -394,30 +470,68 @@ internal static unsafe class PixelPainter
         double rx = radius * 3.0;
         double ry = Math.Max(1.0, radius * 0.35);
 
-        if (!Clip(cx, cy, rx, width, height, out int x0, out int y0, out int x1, out int y1))
+        int colorAlpha = (int)((color >> 24) & 0xFF);
+        if (colorAlpha <= 0 || alpha <= 0) return Rect.Empty;
+
+        // 混合结果会舍入为 0 的外圈像素直接不绘制
+        double minCoverage = 1.0 / colorAlpha - 0.5 / 255.0;
+        if (minCoverage < 0) minCoverage = 0;
+
+        double tMin = Math.Pow(Math.Min(1.0, minCoverage / alpha), 1.0 / 3.0);
+        if (tMin >= 1.0) return Rect.Empty;
+
+        double keep = 1.0 - tMin;
+        double shrink = Math.Sqrt(keep);
+        if (!Clip(cx, cy, rx * shrink, width, height, out int x0, out int y0, out int x1, out int y1))
             return Rect.Empty;
 
         double cos = Math.Cos(rotation);
         double sin = Math.Sin(rotation);
-        double invRx = 1.0 / (rx * rx);
-        double invRy = 1.0 / (ry * ry);
+        double invRx = 1.0 / (rx * shrink * rx * shrink);
+        double invRy = 1.0 / (ry * shrink * ry * shrink);
+
+        // 旋转椭圆的二次式系数,逐行解出 x 区间,避免扫描整个包围盒
+        double cos2 = cos * cos;
+        double sin2 = sin * sin;
+        double ab2 = 2 * cos * sin;
+        double a = cos2 * invRx + sin2 * invRy;
+        double twoA = 2 * a;
+        double diff = invRx - invRy;
 
         for (int y = y0; y <= y1; y++)
         {
-            uint* row = buffer + y * stride;
             double dy = y + 0.5 - cy;
+            double b = ab2 * dy * diff;
+            double c = (sin2 * dy * dy * invRx) + (cos2 * dy * dy * invRy) - 1;
+            double disc = b * b - 4 * a * c;
+            if (disc < 0) continue;
 
-            for (int x = x0; x <= x1; x++)
+            double sqrtDisc = Math.Sqrt(disc);
+            double dxMin = (-b - sqrtDisc) / twoA;
+            double dxMax = (-b + sqrtDisc) / twoA;
+
+            int xs = (int)Math.Ceiling(cx + dxMin - 0.5);
+            int xe = (int)Math.Floor(cx + dxMax - 0.5);
+            if (xs < x0) xs = x0;
+            if (xe > x1) xe = x1;
+            if (xe < xs) continue;
+
+            double dx = xs + 0.5 - cx;
+            double d2 = a * dx * dx + b * dx + c;
+            double d2Step = twoA * dx + a + b;
+            uint* row = buffer + y * stride;
+
+            for (int x = xs; x <= xe; x++)
             {
-                double dx = x + 0.5 - cx;
-                double tx = dx * cos + dy * sin;
-                double ty = -dx * sin + dy * cos;
-                double d2 = tx * tx * invRx + ty * ty * invRy;
-                if (d2 >= 1) continue;
+                if (d2 < 1)
+                {
+                    double coverage = 1 - keep * d2;
+                    coverage = coverage * coverage * coverage;
+                    Blend(row + x, color, coverage * alpha);
+                }
 
-                double coverage = 1 - d2;
-                coverage = coverage * coverage * coverage;
-                Blend(row + x, color, coverage * alpha);
+                d2 += d2Step;
+                d2Step += twoA;
             }
         }
 

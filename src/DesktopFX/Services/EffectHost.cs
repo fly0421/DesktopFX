@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -39,6 +40,10 @@ public sealed class EffectHost : IDisposable
     private readonly DispatcherTimer _frameTimer;
     private readonly DispatcherTimer _trimTimer;
     private readonly HotkeyWindow? _hotkeySource;
+    private uint _frameTimerId;
+    private int _framePeriodMs;
+    private NativeMethods.MultimediaTimerCallback? _frameTimerCallback;
+    private int _tickQueued;
 
     private EffectWindow? _window;
     private DesktopCompositionRenderer? _compositor;
@@ -63,6 +68,8 @@ public sealed class EffectHost : IDisposable
     private bool _fallbackOverlay;
     private int _fallbackRetrySeconds;
     private bool _rotationInitialized;
+    private bool _highResolutionTimer;
+    private int _displayRefreshRate;
     private bool _disposed;
 
     private double _lastTick;
@@ -153,7 +160,7 @@ public sealed class EffectHost : IDisposable
     public void Start()
     {
         BuildWindow();
-        _frameTimer.Start();
+        ApplyPowerProfile();
         _watchTimer.Start();
         _trimTimer.Start();
         ScheduleWorkingSetTrim(TimeSpan.FromSeconds(10));
@@ -423,8 +430,7 @@ public sealed class EffectHost : IDisposable
         double dt = now - _lastTick;
         _lastTick = now;
 
-        if (!_visible) return;
-        if (dt < 1.0 / Math.Clamp(_settings.Fps, 15, 240)) return;
+        if (!_visible || dt <= 0) return;
         if (dt > 0.12) dt = 0.12;
 
         if (_compositor == null && _window == null) return;
@@ -518,10 +524,12 @@ public sealed class EffectHost : IDisposable
         _settingsWindow.Closed += (_, _) =>
         {
             _settingsWindow = null;
+            ApplyPowerProfile();
             ScheduleWorkingSetTrim(TimeSpan.FromSeconds(3));
         };
         _settingsWindow.Show();
         _settingsWindow.Activate();
+        ApplyPowerProfile();
     }
 
     public void ApplySettings()
@@ -585,13 +593,120 @@ public sealed class EffectHost : IDisposable
             _monitorEffects[i].Engine.DensityScale = batteryDensity;
         }
 
+        UpdateDisplayRefreshRate();
+
         int fps = Math.Clamp(_settings.Fps, 15, 240);
+        if (_displayRefreshRate > 0)
+        {
+            // 渲染超过屏幕刷新率只会白费 CPU/GPU,按实际刷新率封顶
+            fps = Math.Min(fps, _displayRefreshRate);
+        }
+
         if (_batterySaverActive)
         {
             fps = Math.Min(fps, 30);
         }
+        else if (_settingsWindow != null)
+        {
+            // 设置面板打开时把渲染降到 60 帧,给 UI 线程留出交互余量
+            fps = Math.Min(fps, 60);
+        }
 
-        _frameTimer.Interval = TimeSpan.FromMilliseconds(1000.0 / fps);
+        StartFrameClock(fps);
+        SetHighResolutionTimer(fps > 60);
+    }
+
+    /// <summary>
+    /// 用多媒体定时器驱动渲染。DispatcherTimer 基于 WM_TIMER,
+    /// 实际只有约 30-60Hz,无法稳定跑满 120/240 帧。
+    /// </summary>
+    private void StartFrameClock(int fps)
+    {
+        int periodMs = Math.Max(1, (int)Math.Floor(1000.0 / fps));
+        if (periodMs == _framePeriodMs) return;
+
+        StopFrameClock();
+        _framePeriodMs = periodMs;
+        _frameTimerCallback = OnFrameTimer;
+        _frameTimerId = NativeMethods.timeSetEvent(
+            (uint)periodMs, 1, _frameTimerCallback, IntPtr.Zero, NativeMethods.TIME_PERIODIC);
+
+        if (_frameTimerId == 0)
+        {
+            // 极端情况下的回退:旧的可变间隔定时器
+            _frameTimer.Interval = TimeSpan.FromMilliseconds(1000.0 / fps);
+            _frameTimer.Start();
+        }
+    }
+
+    private void StopFrameClock()
+    {
+        _framePeriodMs = 0;
+
+        if (_frameTimerId != 0)
+        {
+            try { NativeMethods.timeKillEvent(_frameTimerId); } catch { }
+            _frameTimerId = 0;
+        }
+
+        _frameTimer.Stop();
+    }
+
+    private void OnFrameTimer(uint id, uint msg, IntPtr user, IntPtr param1, IntPtr param2)
+    {
+        if (_disposed || !_visible || Interlocked.Exchange(ref _tickQueued, 1) != 0) return;
+
+        try
+        {
+            // 用 Background 优先级:渲染不能压过鼠标/键盘输入,
+            // 否则设置界面拖动、点选时会有明显延迟。
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                Interlocked.Exchange(ref _tickQueued, 0);
+                Tick();
+            }));
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _tickQueued, 0);
+        }
+    }
+
+    private void UpdateDisplayRefreshRate()
+    {
+        try
+        {
+            IntPtr dc = NativeMethods.GetDC(IntPtr.Zero);
+            if (dc == IntPtr.Zero) return;
+
+            int refresh = NativeMethods.GetDeviceCaps(dc, NativeMethods.VREFRESH);
+            NativeMethods.ReleaseDC(IntPtr.Zero, dc);
+            if (refresh is >= 24 and <= 500) _displayRefreshRate = refresh;
+        }
+        catch
+        {
+            // 忽略
+        }
+    }
+
+    /// <summary>
+    /// 高帧率(120/240)下把系统定时器精度提到 1ms,
+    /// 否则 DispatcherTimer 实际只能跑到约 64Hz。
+    /// </summary>
+    private void SetHighResolutionTimer(bool enabled)
+    {
+        if (_highResolutionTimer == enabled) return;
+        _highResolutionTimer = enabled;
+
+        try
+        {
+            if (enabled) NativeMethods.timeBeginPeriod(1);
+            else NativeMethods.timeEndPeriod(1);
+        }
+        catch
+        {
+            // 忽略
+        }
     }
 
     private void UpdateScenarios()
@@ -930,10 +1045,11 @@ public sealed class EffectHost : IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        _frameTimer.Stop();
+        StopFrameClock();
         _watchTimer.Stop();
         _saveTimer.Stop();
         _trimTimer.Stop();
+        SetHighResolutionTimer(false);
 
         if (_hotkeySource != null)
         {

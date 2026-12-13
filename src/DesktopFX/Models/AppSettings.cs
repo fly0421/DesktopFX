@@ -64,7 +64,7 @@ public sealed class AppSettings
     /// <summary>整体不透明度 0.1 - 1.0</summary>
     public double Opacity { get; set; } = 0.9;
 
-    /// <summary>帧率上限 30 / 60 / 120</summary>
+    /// <summary>帧率上限 30 / 60 / 120 / 240</summary>
     public int Fps { get; set; } = 60;
 
     public bool TrailEnabled { get; set; } = true;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using DesktopFX.Engine;
 using DesktopFX.Interop;
@@ -16,6 +17,11 @@ namespace DesktopFX.Rendering;
 /// <summary>
 /// Windows 11 24H2+ "raised desktop" 下的桌面层渲染器。
 /// 用 DirectComposition 表面绘制,窗口挂在 Progman 下、图标层 DefView 之后、壁纸 WorkerW 之前。
+///
+/// 渲染分两层:
+///  - 清晰层:非柔光(非 Glow)粒子,按物理分辨率绘制,保持原始锐度;
+///  - 柔光层:Glow 粒子(轨迹、散景等),按半分辨率绘制后由 GPU 线性放大,
+///    像素量降到 1/4,画面反而更顺滑。
 /// </summary>
 public sealed unsafe class DesktopCompositionRenderer : IDisposable
 {
@@ -28,6 +34,33 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
     private const int WS_EX_LAYERED = 0x00080000;
     private const int WS_EX_NOACTIVATE = 0x08000000;
 
+    private const double SoftScale = 0.4;
+
+    private sealed class RenderTarget : IDisposable
+    {
+        public int Width;
+        public int Height;
+        public double ResolutionScale;
+        public IntPtr Buffer;
+        public ID3D11Texture2D? Upload;
+        public IDCompositionVirtualSurface? Surface;
+
+        public void Dispose()
+        {
+            try { Upload?.Dispose(); } catch { }
+            try { Surface?.Dispose(); } catch { }
+
+            Upload = null;
+            Surface = null;
+
+            if (Buffer != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(Buffer);
+                Buffer = IntPtr.Zero;
+            }
+        }
+    }
+
     private IntPtr _hwnd;
     private readonly IntPtr _progman;
     private readonly IntPtr _shellView;
@@ -36,18 +69,22 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
     private int _pixelWidth;
     private int _pixelHeight;
     private double _scale = 1.0;
-    private IntPtr _buffer;
     private bool _visible = true;
     private bool _disposed;
 
     private ID3D11Device? _d3dDevice;
     private ID3D11DeviceContext? _d3dContext;
     private IDXGIDevice? _dxgiDevice;
-    private ID3D11Texture2D? _uploadTexture;
     private IDCompositionDevice? _compositionDevice;
     private IDCompositionTarget? _compositionTarget;
-    private IDCompositionVisual? _visual;
-    private IDCompositionVirtualSurface? _surface;
+    private IDCompositionVisual? _rootVisual;
+    private IDCompositionVisual? _sharpVisual;
+    private IDCompositionVisual? _softVisual;
+
+    private RenderTarget? _sharpTarget;
+    private RenderTarget? _softTarget;
+    private bool _sharpEmpty = true;
+    private bool _softEmpty = true;
 
     public IntPtr Handle => _hwnd;
 
@@ -89,9 +126,11 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
 
         NativeMethods.SetLayeredWindowAttributes(_hwnd, 0, 255, NativeMethods.LWA_ALPHA);
 
+        uint dpi = NativeMethods.GetDpiForWindow(_hwnd);
+        _scale = dpi > 0 ? dpi / 96.0 : 1.0;
+
         InitializeComposition();
         AttachToDesktop();
-        InitializeDrawing();
     }
 
     private void InitializeComposition()
@@ -114,16 +153,59 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
         _compositionDevice.CreateTargetForHwnd(_hwnd, true, out IDCompositionTarget target);
         _compositionTarget = target;
 
-        _visual = _compositionDevice.CreateVisual();
-        _surface = _compositionDevice.CreateVirtualSurface(
-            (uint)_pixelWidth,
-            (uint)_pixelHeight,
-            Format.B8G8R8A8_UNorm,
-            Vortice.DXGI.AlphaMode.Premultiplied);
+        _rootVisual = _compositionDevice.CreateVisual();
+        _compositionTarget.SetRoot(_rootVisual);
 
-        _visual.SetContent(_surface);
-        _compositionTarget.SetRoot(_visual);
+        _sharpTarget = CreateTarget(1.0);
+        _softTarget = CreateTarget(SoftScale);
+
+        _sharpVisual = _compositionDevice.CreateVisual();
+        _sharpVisual.SetContent(_sharpTarget.Surface);
+        _rootVisual.AddVisual(_sharpVisual, true, null);
+
+        _softVisual = _compositionDevice.CreateVisual();
+        _softVisual.SetContent(_softTarget.Surface);
+        _softVisual.SetTransform(Matrix3x2.CreateScale((float)(1.0 / SoftScale)));
+        _rootVisual.AddVisual(_softVisual, true, null);
+
         _compositionDevice.Commit();
+    }
+
+    private RenderTarget CreateTarget(double resolutionScale)
+    {
+        int width = Math.Max(1, (int)Math.Round(_pixelWidth * resolutionScale));
+        int height = Math.Max(1, (int)Math.Round(_pixelHeight * resolutionScale));
+
+        var description = new Texture2DDescription
+        {
+            Width = (uint)width,
+            Height = (uint)height,
+            MipLevels = 1,
+            ArraySize = 1,
+            Format = Format.B8G8R8A8_UNorm,
+            SampleDescription = new SampleDescription(1, 0),
+            Usage = ResourceUsage.Default,
+            BindFlags = BindFlags.None,
+            CPUAccessFlags = CpuAccessFlags.None,
+            MiscFlags = ResourceOptionFlags.None,
+        };
+
+        var target = new RenderTarget
+        {
+            Width = width,
+            Height = height,
+            ResolutionScale = resolutionScale,
+            Upload = _d3dDevice!.CreateTexture2D(description),
+            Surface = _compositionDevice!.CreateVirtualSurface(
+                (uint)width,
+                (uint)height,
+                Format.B8G8R8A8_UNorm,
+                Vortice.DXGI.AlphaMode.Premultiplied),
+        };
+
+        target.Buffer = Marshal.AllocHGlobal((IntPtr)((long)width * height * 4));
+        new Span<uint>((void*)target.Buffer, width * height).Clear();
+        return target;
     }
 
     private void AttachToDesktop()
@@ -147,70 +229,105 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
         }
     }
 
-    private void InitializeDrawing()
-    {
-        uint dpi = NativeMethods.GetDpiForWindow(_hwnd);
-        _scale = dpi > 0 ? dpi / 96.0 : 1.0;
-
-        long bytes = (long)_pixelWidth * _pixelHeight * 4;
-        _buffer = Marshal.AllocHGlobal((IntPtr)bytes);
-        new Span<uint>((void*)_buffer, _pixelWidth * _pixelHeight).Clear();
-
-        var description = new Texture2DDescription
-        {
-            Width = (uint)_pixelWidth,
-            Height = (uint)_pixelHeight,
-            MipLevels = 1,
-            ArraySize = 1,
-            Format = Format.B8G8R8A8_UNorm,
-            SampleDescription = new SampleDescription(1, 0),
-            Usage = ResourceUsage.Default,
-            BindFlags = BindFlags.None,
-            CPUAccessFlags = CpuAccessFlags.None,
-            MiscFlags = ResourceOptionFlags.None,
-        };
-
-        _uploadTexture = _d3dDevice!.CreateTexture2D(description);
-    }
-
     public void Render(IReadOnlyList<EffectLayer> layers)
     {
-        if (_disposed || !_visible || _buffer == IntPtr.Zero ||
-            _surface == null || _uploadTexture == null ||
-            _d3dContext == null || _compositionDevice == null)
+        if (_disposed || !_visible ||
+            _d3dContext == null || _compositionDevice == null ||
+            _sharpTarget == null || _softTarget == null)
         {
             return;
         }
 
-        new Span<uint>((void*)_buffer, _pixelWidth * _pixelHeight).Clear();
+        // 某一层没有对应粒子时跳过整层(必须在其由有变空时再清一次)
+        bool sharpHas = HasShapes(layers, GlowFilter.Exclude);
+        bool softHas = HasShapes(layers, GlowFilter.Only);
+        bool rendered = false;
+
+        if (sharpHas || !_sharpEmpty)
+        {
+            RenderPass(_sharpTarget, layers, GlowFilter.Exclude);
+            _sharpEmpty = !sharpHas;
+            rendered = true;
+        }
+
+        if (softHas || !_softEmpty)
+        {
+            RenderPass(_softTarget, layers, GlowFilter.Only);
+            _softEmpty = !softHas;
+            rendered = true;
+        }
+
+        if (rendered)
+        {
+            _compositionDevice.Commit();
+            // 不每帧等待合成器完成:该等待会把帧率锁死在显示器刷新率,
+            // 并在 120 帧下引入约 12ms 的阻塞。合成器会自行按垂直同步呈现。
+        }
+    }
+
+    private static bool HasShapes(IReadOnlyList<EffectLayer> layers, GlowFilter filter)
+    {
+        for (int i = 0; i < layers.Count; i++)
+        {
+            EffectLayer layer = layers[i];
+
+            for (int j = 0; j < layer.Engine.Particles.Count; j++)
+            {
+                if (PixelPainter.IncludeShape(layer.Engine.Particles[j].Shape, filter)) return true;
+            }
+
+            for (int j = 0; j < layer.Engine.Trails.Count; j++)
+            {
+                if (PixelPainter.IncludeShape(layer.Engine.Trails[j].Shape, filter)) return true;
+            }
+
+            if (layer.Engine.Pet is Particle pet && PixelPainter.IncludeShape(pet.Shape, filter))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void RenderPass(RenderTarget target, IReadOnlyList<EffectLayer> layers, GlowFilter filter)
+    {
+        if (target.Surface == null || target.Upload == null || target.Buffer == IntPtr.Zero) return;
+
+        int width = target.Width;
+        int height = target.Height;
+        double resolutionScale = target.ResolutionScale;
+
+        new Span<uint>((void*)target.Buffer, width * height).Clear();
 
         for (int i = 0; i < layers.Count; i++)
         {
             EffectLayer layer = layers[i];
             PixelPainter.Draw(
-                (uint*)_buffer,
-                _pixelWidth,
-                _pixelHeight,
-                _pixelWidth,
-                layer.Scale,
+                (uint*)target.Buffer,
+                width,
+                height,
+                width,
+                layer.Scale * resolutionScale,
                 layer.Settings.SizeScale,
                 layer.Settings.Opacity,
                 layer.Engine.Particles,
                 layer.Engine.Trails,
                 layer.Engine.Pet,
-                layer.OffsetX,
-                layer.OffsetY);
+                layer.OffsetX * resolutionScale,
+                layer.OffsetY * resolutionScale,
+                filter);
         }
 
-        _d3dContext.UpdateSubresource(
-            new ReadOnlySpan<uint>((void*)_buffer, _pixelWidth * _pixelHeight),
-            _uploadTexture,
+        _d3dContext!.UpdateSubresource(
+            new ReadOnlySpan<uint>((void*)target.Buffer, width * height),
+            target.Upload,
             0,
-            (uint)(_pixelWidth * 4),
+            (uint)(width * 4),
             0,
             null);
 
-        using (IDXGISurface dxgiSurface = _surface.BeginDraw<IDXGISurface>(null, out Int2 updateOffset))
+        using (IDXGISurface dxgiSurface = target.Surface.BeginDraw<IDXGISurface>(null, out Int2 updateOffset))
         using (ID3D11Texture2D targetTexture = dxgiSurface.QueryInterface<ID3D11Texture2D>())
         {
             _d3dContext.CopySubresourceRegion(
@@ -219,14 +336,12 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
                 (uint)updateOffset.X,
                 (uint)updateOffset.Y,
                 0,
-                _uploadTexture,
+                target.Upload,
                 0,
                 null);
         }
 
-        _surface.EndDraw();
-        _compositionDevice.Commit();
-        _compositionDevice.WaitForCommitCompletion();
+        target.Surface.EndDraw();
     }
 
     public CursorInfo ReadCursor()
@@ -257,6 +372,15 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
         if (_disposed) return;
         _disposed = true;
 
+        try
+        {
+            _compositionDevice?.WaitForCommitCompletion();
+        }
+        catch
+        {
+            // 忽略
+        }
+
         if (_hwnd != IntPtr.Zero)
         {
             try
@@ -271,28 +395,28 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
             _hwnd = IntPtr.Zero;
         }
 
-        DisposeQuietly(_uploadTexture);
-        DisposeQuietly(_surface);
-        DisposeQuietly(_visual);
+        _sharpTarget?.Dispose();
+        _softTarget?.Dispose();
+        _sharpTarget = null;
+        _softTarget = null;
+
+        DisposeQuietly(_sharpVisual);
+        DisposeQuietly(_softVisual);
+        DisposeQuietly(_rootVisual);
         DisposeQuietly(_compositionTarget);
         DisposeQuietly(_compositionDevice);
         DisposeQuietly(_dxgiDevice);
         DisposeQuietly(_d3dContext);
         DisposeQuietly(_d3dDevice);
 
-        _uploadTexture = null;
-        _surface = null;
-        _visual = null;
+        _sharpVisual = null;
+        _softVisual = null;
+        _rootVisual = null;
         _compositionTarget = null;
         _compositionDevice = null;
         _dxgiDevice = null;
+        _d3dContext = null;
         _d3dDevice = null;
-
-        if (_buffer != IntPtr.Zero)
-        {
-            Marshal.FreeHGlobal(_buffer);
-            _buffer = IntPtr.Zero;
-        }
     }
 
     private static void DisposeQuietly(IDisposable? disposable)

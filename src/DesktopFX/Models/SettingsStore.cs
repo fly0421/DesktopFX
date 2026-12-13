@@ -76,7 +76,7 @@ public static class SettingsStore
         s.WindowHeight = Clamp(s.WindowHeight, 560, 10000, 600);
         s.NightStart = NormalizeTime(s.NightStart, "23:00");
         s.NightEnd = NormalizeTime(s.NightEnd, "07:00");
-        if (s.Fps != 30 && s.Fps != 60 && s.Fps != 120) s.Fps = 60;
+        if (s.Fps != 30 && s.Fps != 60 && s.Fps != 120 && s.Fps != 240) s.Fps = 60;
 
         s.RotationThemes ??= new System.Collections.Generic.List<ThemeKind>();
         s.RotationThemes = s.RotationThemes
