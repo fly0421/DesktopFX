@@ -628,6 +628,8 @@ public sealed class EffectHost : IDisposable
 
     private void UpdateSystemMonitor()
     {
+        _tray.SetFps(ActualFps);
+
         if (!_settings.SystemMonitorEnabled)
         {
             _systemMonitorWindow?.Hide();
@@ -842,9 +844,10 @@ public sealed class EffectHost : IDisposable
         {
             fps = Math.Min(fps, 30);
         }
-        else if (_settingsWindow != null)
+        else if (_settingsWindow != null && _settings.CapToRefreshRate)
         {
-            // 设置面板打开时把渲染降到 60 帧,给 UI 线程留出交互余量
+            // 默认在设置面板打开时把渲染降到 60 帧,给 UI 线程留出交互余量。
+            // 用户主动关闭"按屏幕刷新率封顶"时不再限制,方便直接观察目标帧率。
             fps = Math.Min(fps, 60);
         }
 

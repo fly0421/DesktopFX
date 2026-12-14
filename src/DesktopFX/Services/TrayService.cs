@@ -77,13 +77,24 @@ public sealed class TrayService : IDisposable
         UpdateTooltip();
     }
 
+    private double _fps;
+
+    /// <summary>把当前实际帧率同步到托盘悬浮提示,方便关闭设置面板后查看。</summary>
+    public void SetFps(double fps) => _fps = fps;
+
     private void UpdateTooltip()
     {
         _performance.Update();
         string state = _paused ? "已暂停" : ThemeCatalog.Get(_currentTheme).Name;
+        string text = $"{state} · {_performance.DescribeCompact()}";
+        if (_fps > 0.5)
+        {
+            text += $" · {_fps:0} FPS";
+        }
+
         try
         {
-            _icon.Text = $"{state} · {_performance.DescribeCompact()}";
+            _icon.Text = text;
         }
         catch
         {

@@ -1288,7 +1288,7 @@ public partial class SettingsWindow : Window
         string text = $"FPS {actual:0.0} / 目标 {target}";
         if (effective >= target)
         {
-            return text + " · 满帧";
+            return text + " · 无封顶";
         }
 
         string reason;

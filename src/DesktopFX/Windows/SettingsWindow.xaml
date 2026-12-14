@@ -556,7 +556,7 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <TextBlock Text="提示:设置面板打开期间会临时限制到 60 帧以保持界面流畅,关闭面板后自动恢复。"
+                                <TextBlock Text="提示:设置面板打开期间默认限制到 60 帧以保持界面流畅;关闭下方“按屏幕刷新率封顶”后不再限制,可直接看到目标帧率。"
                                            Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
 
                                 <Grid Margin="0,10,0,0">
