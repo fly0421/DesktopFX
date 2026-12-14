@@ -100,11 +100,13 @@ public static class SettingsStore
         s.WeatherDesktopX = Clamp(s.WeatherDesktopX, 0.0, 1.0, 0.72);
         s.WeatherDesktopY = Clamp(s.WeatherDesktopY, 0.0, 1.0, 0.10);
         s.WeatherDesktopOpacity = Clamp(s.WeatherDesktopOpacity, 0.2, 1.0, 0.92);
+        s.WeatherDesktopScale = Clamp(s.WeatherDesktopScale, 0.6, 2.5, 1.0);
         if (!System.Enum.IsDefined(typeof(WeatherSkin), s.WeatherDesktopSkin))
         {
             s.WeatherDesktopSkin = WeatherSkin.Dark;
         }
         s.SystemMonitorOffsetX = Clamp(s.SystemMonitorOffsetX, 0, 1200, 240);
+        s.SystemMonitorScale = Clamp(s.SystemMonitorScale, 0.6, 2.0, 1.0);
         if (!System.Enum.IsDefined(typeof(SystemMonitorSkin), s.SystemMonitorSkin))
         {
             s.SystemMonitorSkin = SystemMonitorSkin.Dark;

@@ -17,6 +17,7 @@ public partial class WeatherWindow : Window
 {
     private double _fractionX = 0.72;
     private double _fractionY = 0.10;
+    private double _scale = 1.0;
     private IntPtr _hwnd;
 
     public WeatherWindow()
@@ -58,6 +59,18 @@ public partial class WeatherWindow : Window
 
         UpdateLayout();
         ApplyPosition(_fractionX, _fractionY);
+    }
+
+    /// <summary>整体缩放天气卡片 0.6-2.5 倍。</summary>
+    public void ApplyScale(double scale)
+    {
+        scale = Math.Clamp(scale, 0.6, 2.5);
+        if (Math.Abs(scale - _scale) < 0.001) return;
+
+        _scale = scale;
+        CardScale.ScaleX = scale;
+        CardScale.ScaleY = scale;
+        UpdateLayout();
     }
 
     public void ApplyAppearance(WeatherSkin skin, double opacity)

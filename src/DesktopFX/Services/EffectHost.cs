@@ -642,6 +642,7 @@ public sealed class EffectHost : IDisposable
         }
 
         _systemMonitorWindow.ApplySkin(_settings.SystemMonitorSkin);
+        _systemMonitorWindow.ApplyScale(_settings.SystemMonitorScale);
         _systemMonitorWindow.SetValues(
             _systemMetrics.CpuPercent,
             _systemMetrics.MemoryPercent,
@@ -675,6 +676,7 @@ public sealed class EffectHost : IDisposable
 
         _weatherWindow.SetReport(_weatherReport!);
         _weatherWindow.ApplyAppearance(_settings.WeatherDesktopSkin, _settings.WeatherDesktopOpacity);
+        _weatherWindow.ApplyScale(_settings.WeatherDesktopScale);
         _weatherWindow.ApplyPosition(_settings.WeatherDesktopX, _settings.WeatherDesktopY);
 
         if (!_weatherWindow.IsVisible)

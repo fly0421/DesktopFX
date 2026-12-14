@@ -19,6 +19,7 @@ public partial class SystemMonitorWindow : Window
     private IntPtr _foregroundHookHandle;
     private readonly DispatcherTimer _topmostTimer;
     private SystemMonitorSkin _skin = (SystemMonitorSkin)(-1);
+    private double _scale = 1.0;
 
     public SystemMonitorWindow()
     {
@@ -93,6 +94,18 @@ public partial class SystemMonitorWindow : Window
         CpuText.Text = $"{Math.Clamp(cpuPercent, 0.0, 100.0):00}%";
         MemText.Text = $"{Math.Clamp(memoryPercent, 0.0, 100.0):00}%";
         ToolTip = $"CPU {Math.Clamp(cpuPercent, 0.0, 100.0):0}% · 内存 {usedGb:0.0} / {totalGb:0.0} GB";
+    }
+
+    /// <summary>整体缩放监控小条 0.6-2.0 倍。</summary>
+    public void ApplyScale(double scale)
+    {
+        scale = Math.Clamp(scale, 0.6, 2.0);
+        if (Math.Abs(scale - _scale) < 0.001) return;
+
+        _scale = scale;
+        PillScale.ScaleX = scale;
+        PillScale.ScaleY = scale;
+        UpdateLayout();
     }
 
     /// <summary>应用任务栏监控皮肤。</summary>

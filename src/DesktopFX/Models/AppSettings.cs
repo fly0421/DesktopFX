@@ -295,6 +295,9 @@ public sealed class AppSettings
     /// <summary>天气浮窗不透明度 0.2-1.0。</summary>
     public double WeatherDesktopOpacity { get; set; } = 0.92;
 
+    /// <summary>天气浮窗大小倍率 0.6-2.5。</summary>
+    public double WeatherDesktopScale { get; set; } = 1.0;
+
     /// <summary>天气浮窗皮肤。</summary>
     public WeatherSkin WeatherDesktopSkin { get; set; } = WeatherSkin.Dark;
 
@@ -306,6 +309,9 @@ public sealed class AppSettings
 
     /// <summary>任务栏系统监控的皮肤。</summary>
     public SystemMonitorSkin SystemMonitorSkin { get; set; } = SystemMonitorSkin.Dark;
+
+    /// <summary>任务栏系统监控的大小倍率 0.6-2.0。</summary>
+    public double SystemMonitorScale { get; set; } = 1.0;
 
     /// <summary>按屏幕实际刷新率限制帧率(关闭后可强制使用设定的帧率上限)。</summary>
     public bool CapToRefreshRate { get; set; } = true;

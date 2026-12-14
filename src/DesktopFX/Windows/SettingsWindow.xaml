@@ -1267,6 +1267,22 @@
                                                TextAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
 
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="大小" VerticalAlignment="Center"/>
+                                    <Slider x:Name="WeatherScaleSlider" Grid.Column="1" Minimum="60" Maximum="250"
+                                            Value="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Style="{StaticResource SlimSlider}"
+                                            ValueChanged="WeatherScaleSlider_ValueChanged"/>
+                                    <TextBlock x:Name="WeatherScaleValue" Grid.Column="2" Text="100%"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
                                 <TextBlock Text="皮肤" Style="{StaticResource SectionTitle}" Margin="0,12,0,8"/>
                                 <WrapPanel>
                                     <RadioButton x:Name="WeatherSkinDark" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
@@ -1352,6 +1368,22 @@
                                             Style="{StaticResource SlimSlider}"
                                             ValueChanged="SystemMonitorOffsetSlider_ValueChanged"/>
                                     <TextBlock x:Name="SystemMonitorOffsetValue" Grid.Column="2" Text="240"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="大小" VerticalAlignment="Center"/>
+                                    <Slider x:Name="SystemMonitorScaleSlider" Grid.Column="1" Minimum="60" Maximum="200"
+                                            Value="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Style="{StaticResource SlimSlider}"
+                                            ValueChanged="SystemMonitorScaleSlider_ValueChanged"/>
+                                    <TextBlock x:Name="SystemMonitorScaleValue" Grid.Column="2" Text="100%"
                                                Foreground="{DynamicResource SubTextBrush}"
                                                TextAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>

@@ -418,6 +418,16 @@ public partial class SettingsWindow : Window
         _host.RefreshWeatherWindow();
     }
 
+    private void WeatherScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherDesktopScale = Math.Round(WeatherScaleSlider.Value / 100.0, 2);
+        WeatherScaleValue.Text = $"{WeatherScaleSlider.Value:0}%";
+        _host.SaveNow();
+        _host.RefreshWeatherWindow();
+    }
+
     private void SetWeatherSkinUi()
     {
         WeatherSkinDark.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Dark;
@@ -1246,6 +1256,7 @@ public partial class SettingsWindow : Window
         SystemMonitorToggle.IsChecked = _settings.SystemMonitorEnabled;
         SystemMonitorOffsetSlider.Value = Math.Round(_settings.SystemMonitorOffsetX);
         SystemMonitorOffsetValue.Text = $"{_settings.SystemMonitorOffsetX:0}";
+        SystemMonitorScaleSlider.Value = Math.Round(_settings.SystemMonitorScale * 100);
 
         WeatherToggle.IsChecked = _settings.WeatherEnabled;
         WeatherKeyBox.Password = _settings.WeatherApiKey;
@@ -1255,6 +1266,7 @@ public partial class SettingsWindow : Window
         WeatherPosXSlider.Value = Math.Round(_settings.WeatherDesktopX * 100);
         WeatherPosYSlider.Value = Math.Round(_settings.WeatherDesktopY * 100);
         WeatherOpacitySlider.Value = Math.Round(_settings.WeatherDesktopOpacity * 100);
+        WeatherScaleSlider.Value = Math.Round(_settings.WeatherDesktopScale * 100);
         SetWeatherSkinUi();
         SetSystemMonitorSkinUi();
 
@@ -1322,7 +1334,9 @@ public partial class SettingsWindow : Window
         WeatherPosXValue.Text = $"{_settings.WeatherDesktopX * 100:0}%";
         WeatherPosYValue.Text = $"{_settings.WeatherDesktopY * 100:0}%";
         WeatherOpacityValue.Text = $"{_settings.WeatherDesktopOpacity * 100:0}%";
+        WeatherScaleValue.Text = $"{_settings.WeatherDesktopScale * 100:0}%";
         SystemMonitorOffsetValue.Text = $"{_settings.SystemMonitorOffsetX:0}";
+        SystemMonitorScaleValue.Text = $"{_settings.SystemMonitorScale * 100:0}%";
     }
 
     public void RefreshFromSettings()
@@ -1404,6 +1418,9 @@ public partial class SettingsWindow : Window
         WeatherPosXSlider.Value = Math.Round(_settings.WeatherDesktopX * 100);
         WeatherPosYSlider.Value = Math.Round(_settings.WeatherDesktopY * 100);
         WeatherOpacitySlider.Value = Math.Round(_settings.WeatherDesktopOpacity * 100);
+        WeatherScaleSlider.Value = Math.Round(_settings.WeatherDesktopScale * 100);
+        SystemMonitorOffsetSlider.Value = Math.Round(_settings.SystemMonitorOffsetX);
+        SystemMonitorScaleSlider.Value = Math.Round(_settings.SystemMonitorScale * 100);
         SetWeatherSkinUi();
         SetSystemMonitorSkinUi();
 
@@ -2009,6 +2026,15 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         _settings.SystemMonitorOffsetX = Math.Round(SystemMonitorOffsetSlider.Value);
         SystemMonitorOffsetValue.Text = $"{_settings.SystemMonitorOffsetX:0}";
+        _host.SaveNow();
+        _host.RefreshSystemMonitor();
+    }
+
+    private void SystemMonitorScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.SystemMonitorScale = Math.Round(SystemMonitorScaleSlider.Value / 100.0, 2);
+        SystemMonitorScaleValue.Text = $"{SystemMonitorScaleSlider.Value:0}%";
         _host.SaveNow();
         _host.RefreshSystemMonitor();
     }
