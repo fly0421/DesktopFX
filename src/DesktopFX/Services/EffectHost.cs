@@ -623,6 +623,9 @@ public sealed class EffectHost : IDisposable
     /// <summary>立即刷新任务栏系统监控的显示与位置。</summary>
     public void RefreshSystemMonitor() => UpdateSystemMonitor();
 
+    /// <summary>重新检测刷新率并应用帧率上限。</summary>
+    public void RefreshFrameRate() => ApplyPowerProfile();
+
     private void UpdateSystemMonitor()
     {
         if (!_settings.SystemMonitorEnabled)
@@ -827,7 +830,7 @@ public sealed class EffectHost : IDisposable
         UpdateDisplayRefreshRate();
 
         int fps = Math.Clamp(_settings.Fps, 15, 240);
-        if (_displayRefreshRate > 0)
+        if (_displayRefreshRate > 0 && _settings.CapToRefreshRate)
         {
             // 渲染超过屏幕刷新率只会白费 CPU/GPU,按实际刷新率封顶
             fps = Math.Min(fps, _displayRefreshRate);
@@ -906,19 +909,42 @@ public sealed class EffectHost : IDisposable
 
     private void UpdateDisplayRefreshRate()
     {
+        int best = 0;
+
         try
         {
             IntPtr dc = NativeMethods.GetDC(IntPtr.Zero);
-            if (dc == IntPtr.Zero) return;
-
-            int refresh = NativeMethods.GetDeviceCaps(dc, NativeMethods.VREFRESH);
-            NativeMethods.ReleaseDC(IntPtr.Zero, dc);
-            if (refresh is >= 24 and <= 500) _displayRefreshRate = refresh;
+            if (dc != IntPtr.Zero)
+            {
+                int refresh = NativeMethods.GetDeviceCaps(dc, NativeMethods.VREFRESH);
+                NativeMethods.ReleaseDC(IntPtr.Zero, dc);
+                if (refresh is >= 24 and <= 500) best = refresh;
+            }
         }
         catch
         {
             // 忽略
         }
+
+        // 多显示器时只取主屏会漏掉高刷副屏,这里取所有活动显示器中的最高刷新率。
+        try
+        {
+            foreach (System.Windows.Forms.Screen screen in System.Windows.Forms.Screen.AllScreens)
+            {
+                IntPtr dc = NativeMethods.CreateDC("DISPLAY", screen.DeviceName, null, IntPtr.Zero);
+                if (dc == IntPtr.Zero) continue;
+
+                int refresh = NativeMethods.GetDeviceCaps(dc, NativeMethods.VREFRESH);
+                NativeMethods.DeleteDC(dc);
+                if (refresh is >= 24 and <= 500 && refresh > best) best = refresh;
+            }
+        }
+        catch
+        {
+            // 忽略
+        }
+
+        if (best > 0) _displayRefreshRate = best;
     }
 
     /// <summary>
@@ -1227,6 +1253,15 @@ public sealed class EffectHost : IDisposable
         CheckFestival();
         UpdateScenarios();
         CheckThemeRotation();
+
+        // 用户可能在系统设置里把显示器切到 120/144Hz,这里定期重新检测,
+        // 避免启动时读到 60Hz 后一直按 60 帧封顶。
+        int previousRefresh = _displayRefreshRate;
+        UpdateDisplayRefreshRate();
+        if (_displayRefreshRate != previousRefresh && _settings.CapToRefreshRate)
+        {
+            ApplyPowerProfile();
+        }
 
         if (MonitorLayout.Signature(MonitorLayout.GetMonitors()) != _monitorSignature)
         {

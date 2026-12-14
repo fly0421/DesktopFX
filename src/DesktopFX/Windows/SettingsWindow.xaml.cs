@@ -1262,6 +1262,7 @@ public partial class SettingsWindow : Window
         Fps60.IsChecked = _settings.Fps == 60;
         Fps120.IsChecked = _settings.Fps == 120;
         Fps240.IsChecked = _settings.Fps == 240;
+        CapToRefreshToggle.IsChecked = _settings.CapToRefreshRate;
 
         UpdateLabels();
     }
@@ -1283,13 +1284,13 @@ public partial class SettingsWindow : Window
         {
             reason = "电池省电";
         }
-        else if (_host.DisplayRefreshRate > 0 && _host.DisplayRefreshRate < target)
+        else if (_settings.CapToRefreshRate && _host.DisplayRefreshRate > 0 && _host.DisplayRefreshRate < target)
         {
             reason = $"屏幕 {_host.DisplayRefreshRate}Hz";
         }
         else
         {
-            reason = "设置面板";
+            reason = "设置面板打开";
         }
 
         return text + $" · 上限 {effective}({reason})";
@@ -1519,6 +1520,15 @@ public partial class SettingsWindow : Window
             : sender == Fps240 ? 240
             : 60;
         _host.ApplySettings();
+    }
+
+    private void CapToRefresh_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        _settings.CapToRefreshRate = CapToRefreshToggle.IsChecked == true;
+        _host.SaveNow();
+        _host.RefreshFrameRate();
     }
 
     private void TrailToggle_Changed(object sender, RoutedEventArgs e)

@@ -115,6 +115,12 @@ internal static class NativeMethods
     [DllImport("gdi32.dll")]
     public static extern int GetDeviceCaps(IntPtr hdc, int nIndex);
 
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr CreateDC(string? driver, string? device, string? port, IntPtr initData);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    public static extern bool DeleteDC(IntPtr hdc);
+
     public const int VREFRESH = 116;
 
     [DllImport("winmm.dll")]

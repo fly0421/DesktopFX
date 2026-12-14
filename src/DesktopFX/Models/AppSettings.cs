@@ -307,6 +307,9 @@ public sealed class AppSettings
     /// <summary>任务栏系统监控的皮肤。</summary>
     public SystemMonitorSkin SystemMonitorSkin { get; set; } = SystemMonitorSkin.Dark;
 
+    /// <summary>按屏幕实际刷新率限制帧率(关闭后可强制使用设定的帧率上限)。</summary>
+    public bool CapToRefreshRate { get; set; } = true;
+
     public bool AutoStart { get; set; } = false;
 
     public bool PauseOnFullscreen { get; set; } = true;
