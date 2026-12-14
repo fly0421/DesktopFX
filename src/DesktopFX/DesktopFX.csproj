@@ -31,6 +31,7 @@
   <ItemGroup>
     <Resource Include="app.ico" />
     <Resource Include="icons\*.ico" />
+    <Resource Include="data\china-divisions.json" />
   </ItemGroup>
 
   <ItemGroup>

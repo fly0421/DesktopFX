@@ -198,6 +198,77 @@
             </Setter>
         </Style>
 
+        <Style x:Key="ComboItem" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="item" Background="Transparent"
+                                Padding="{TemplateBinding Padding}" CornerRadius="6">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="item" Property="Background" Value="{DynamicResource ChipHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="item" Property="Background" Value="{DynamicResource ChipSelectedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ComboChip" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="{DynamicResource ChipBrush}"
+                                                BorderBrush="{DynamicResource ChipLineBrush}"
+                                                BorderThickness="1" CornerRadius="8" Padding="10,6">
+                                            <Grid>
+                                                <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                                  Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                                  ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
+                                                <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource SubTextBrush}"
+                                                      StrokeThickness="1.6"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   Placement="Bottom" AllowsTransparency="True"
+                                   Focusable="False" PopupAnimation="Fade">
+                                <Border Background="{DynamicResource CardBrush}"
+                                        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                        CornerRadius="8" Margin="0,4,0,0" MinWidth="{TemplateBinding ActualWidth}">
+                                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="TimeBox" TargetType="TextBox">
             <Setter Property="Width" Value="62"/>
             <Setter Property="Padding" Value="6,5"/>
@@ -308,6 +379,8 @@
                                  Content="交互" Tag="Interaction" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavSchedule" GroupName="Nav" Style="{StaticResource NavItem}"
                                  Content="定时" Tag="Schedule" Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavWeather" GroupName="Nav" Style="{StaticResource NavItem}"
+                                 Content="天气" Tag="Weather" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavDisplay" GroupName="Nav" Style="{StaticResource NavItem}"
                                  Content="显示" Tag="Display" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavSystem" GroupName="Nav" Style="{StaticResource NavItem}"
@@ -383,8 +456,8 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="粒子参数" Style="{StaticResource SectionTitle}"/>
-                                <TextBlock Text="粒子与轨迹参数按主题分别记忆,切换主题时自动恢复"
-                                           Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+                                <TextBlock Text="粒子、轨迹、点击、音乐、手势、光灵与时段氛围按主题分别记忆,切换主题时自动恢复"
+                                           Style="{StaticResource Hint}" Margin="0,0,0,10" TextWrapping="Wrap"/>
 
                                 <Grid Margin="0,2">
                                     <Grid.ColumnDefinitions>
@@ -1018,6 +1091,196 @@
                                 <TextBlock Text="轮换列表(点击勾选,按勾选顺序切换)"
                                            Style="{StaticResource Hint}" Margin="0,12,0,6"/>
                                 <WrapPanel x:Name="RotationPanel"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 天气 -->
+                <ScrollViewer x:Name="PageWeather" Visibility="Collapsed"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,8,16">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="天气预报" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="和风天气 · Key 仅保存在本机 settings.json"
+                                                   Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="WeatherToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="WeatherToggle_Changed" Unchecked="WeatherToggle_Changed"/>
+                                </Grid>
+
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="API Key" VerticalAlignment="Center"/>
+                                    <PasswordBox x:Name="WeatherKeyBox" Grid.Column="1" MaxLength="128"
+                                                 Padding="8,6" FontSize="12.5"
+                                                 Background="{DynamicResource ChipBrush}"
+                                                 Foreground="{DynamicResource TextBrush}"
+                                                 BorderBrush="{DynamicResource ChipLineBrush}"
+                                                 BorderThickness="1"
+                                                 LostFocus="WeatherKeyBox_LostFocus"/>
+                                </Grid>
+
+                                <StackPanel Margin="0,8,0,0">
+                                    <TextBlock Text="和风天气 API Key 获取步骤:"
+                                               Style="{StaticResource Hint}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="1. 注册:打开和风天气开发服务官网 https://dev.qweather.com/ ,注册并登录开发者账号。"
+                                               Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    <TextBlock Text="2. 创建项目:进入「控制台」→「项目管理」→「创建项目」,填写项目名称;订阅方式选 免费订阅(Free)。"
+                                               Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    <TextBlock Text="3. 创建凭据(Key):在项目里进入「凭据管理」→「创建凭据」,认证方式选择 API KEY(不是 JWT),创建后复制生成的 Key(32 位)。"
+                                               Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    <TextBlock Text="4. 填到本软件:设置 → 天气 → 粘贴 API Key → 选择省/市/区县 → 打开「天气预报」开关。"
+                                               Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+
+                                    <TextBlock Text="需要注意:"
+                                               Style="{StaticResource Hint}" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                                    <TextBlock Text="• 新注册账号的控制台可能会分配专属 API Host(形如 xxxx.re.qweatherapi.com,不是 devapi.qweather.com)。目前软件使用 geoapi.qweather.com + devapi.qweather.com;如果查询失败,请把控制台显示的 Host 告诉我。"
+                                               Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    <TextBlock Text="• 免费订阅有每日调用次数和 QPS 限制;本软件默认每 30 分钟刷新一次,正常使用远低于限额。"
+                                               Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    <TextBlock Text="• Key 属于敏感信息,建议不要公开分享;软件只保存在本机 settings.json,不会写进程序或主题包。"
+                                               Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                </StackPanel>
+
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="省份" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="WeatherProvinceCombo" Grid.Column="1"
+                                              Style="{StaticResource ComboChip}"
+                                              ItemContainerStyle="{StaticResource ComboItem}"
+                                              SelectionChanged="WeatherProvince_SelectionChanged"/>
+                                </Grid>
+
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="城市" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="WeatherCityCombo" Grid.Column="1"
+                                              Style="{StaticResource ComboChip}"
+                                              ItemContainerStyle="{StaticResource ComboItem}"
+                                              SelectionChanged="WeatherCity_SelectionChanged"/>
+                                </Grid>
+
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="区县" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="WeatherDistrictCombo" Grid.Column="1"
+                                              Style="{StaticResource ComboChip}"
+                                              ItemContainerStyle="{StaticResource ComboItem}"
+                                              SelectionChanged="WeatherDistrict_SelectionChanged"/>
+                                    <Button Grid.Column="2" Content="刷新" Style="{StaticResource GhostButton}"
+                                            Margin="8,0,0,0" Click="RefreshWeather_Click"/>
+                                </Grid>
+
+                                <TextBlock x:Name="WeatherText" Text="未启用"
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="在桌面显示" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="显示在桌面图标上方、普通窗口下方,鼠标点击可穿透"
+                                                   Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="WeatherDesktopToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="WeatherDesktopToggle_Changed" Unchecked="WeatherDesktopToggle_Changed"/>
+                                </Grid>
+
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="水平位置" VerticalAlignment="Center"/>
+                                    <Slider x:Name="WeatherPosXSlider" Grid.Column="1" Minimum="0" Maximum="100"
+                                            Value="72" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Style="{StaticResource SlimSlider}"
+                                            ValueChanged="WeatherPosXSlider_ValueChanged"/>
+                                    <TextBlock x:Name="WeatherPosXValue" Grid.Column="2" Text="72%"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="垂直位置" VerticalAlignment="Center"/>
+                                    <Slider x:Name="WeatherPosYSlider" Grid.Column="1" Minimum="0" Maximum="100"
+                                            Value="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Style="{StaticResource SlimSlider}"
+                                            ValueChanged="WeatherPosYSlider_ValueChanged"/>
+                                    <TextBlock x:Name="WeatherPosYValue" Grid.Column="2" Text="10%"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="62"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="62"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="透明度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="WeatherOpacitySlider" Grid.Column="1" Minimum="20" Maximum="100"
+                                            Value="92" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            Style="{StaticResource SlimSlider}"
+                                            ValueChanged="WeatherOpacitySlider_ValueChanged"/>
+                                    <TextBlock x:Name="WeatherOpacityValue" Grid.Column="2" Text="92%"
+                                               Foreground="{DynamicResource SubTextBrush}"
+                                               TextAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <TextBlock Text="皮肤" Style="{StaticResource SectionTitle}" Margin="0,12,0,8"/>
+                                <WrapPanel>
+                                    <RadioButton x:Name="WeatherSkinDark" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="深色" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinLight" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="浅色" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinNeon" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="霓虹" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinWarm" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="暖阳" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinMinimal" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="透明" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinAurora" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="极光" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinSakura" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="樱花" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinOcean" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="海洋" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinCyber" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="赛博" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                    <RadioButton x:Name="WeatherSkinStarry" GroupName="WeatherSkin" Style="{StaticResource ChipRadio}"
+                                                 Content="星空" Margin="0,0,8,8" Checked="WeatherSkin_Checked"/>
+                                </WrapPanel>
+
+                                <TextBlock Text="位置按主屏工作区的百分比计算。"
+                                           Style="{StaticResource Hint}" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

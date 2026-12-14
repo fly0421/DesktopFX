@@ -1,6 +1,9 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -17,10 +20,18 @@ namespace DesktopFX.Windows;
 
 public partial class SettingsWindow : Window
 {
+    private sealed record RegionChoice(string Display, RegionNode Node)
+    {
+        public override string ToString() => Display;
+    }
+
     private readonly EffectHost _host;
+    private bool _regionUpdating;
     private readonly AppSettings _settings;
     private readonly ProcessPerformance _performance = new();
     private readonly DispatcherTimer _perfTimer;
+    private readonly DispatcherTimer _weatherTimer;
+    private CancellationTokenSource? _weatherCts;
     private bool _loading = true;
 
     public SettingsWindow(EffectHost host)
@@ -30,6 +41,7 @@ public partial class SettingsWindow : Window
 
         InitializeComponent();
         RestoreWindowPlacement();
+        InitializeWeatherRegions();
         ApplyWindowIcon();
         ApplyUiTheme();
         BuildThemeChips();
@@ -51,6 +63,14 @@ public partial class SettingsWindow : Window
             FpsText.Text = BuildFpsText();
         };
         _perfTimer.Start();
+
+        _weatherTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        _weatherTimer.Tick += (_, _) => _ = RefreshWeatherAsync();
+        if (_settings.WeatherEnabled)
+        {
+            _weatherTimer.Start();
+            _ = RefreshWeatherAsync();
+        }
     }
 
     private void RestoreWindowPlacement()
@@ -104,6 +124,7 @@ public partial class SettingsWindow : Window
             "Particles" => NavParticles,
             "Interaction" => NavInteraction,
             "Schedule" => NavSchedule,
+            "Weather" => NavWeather,
             "Display" => NavDisplay,
             "System" => NavSystem,
             _ => NavTheme,
@@ -115,6 +136,7 @@ public partial class SettingsWindow : Window
             "Particles" => PageParticles,
             "Interaction" => PageInteraction,
             "Schedule" => PageSchedule,
+            "Weather" => PageWeather,
             "Display" => PageDisplay,
             "System" => PageSystem,
             _ => PageTheme,
@@ -126,6 +148,7 @@ public partial class SettingsWindow : Window
         if (NavParticles.IsChecked == true) return "Particles";
         if (NavInteraction.IsChecked == true) return "Interaction";
         if (NavSchedule.IsChecked == true) return "Schedule";
+        if (NavWeather.IsChecked == true) return "Weather";
         if (NavDisplay.IsChecked == true) return "Display";
         if (NavSystem.IsChecked == true) return "System";
         return "Theme";
@@ -335,6 +358,364 @@ public partial class SettingsWindow : Window
         _host.ShowParticleText(ParticleTextBox.Text);
     }
 
+    private void WeatherToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherEnabled = WeatherToggle.IsChecked == true;
+        _host.SaveNow();
+
+        if (_settings.WeatherEnabled)
+        {
+            _weatherTimer.Start();
+            _ = RefreshWeatherAsync();
+        }
+        else
+        {
+            _weatherTimer.Stop();
+            _weatherCts?.Cancel();
+            WeatherText.Text = "未启用";
+            _host.RefreshWeatherWindow();
+        }
+    }
+
+    private void WeatherDesktopToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherOnDesktop = WeatherDesktopToggle.IsChecked == true;
+        _host.SaveNow();
+        _host.RefreshWeatherWindow();
+    }
+
+    private void WeatherPosXSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherDesktopX = Math.Round(WeatherPosXSlider.Value / 100.0, 3);
+        WeatherPosXValue.Text = $"{WeatherPosXSlider.Value:0}%";
+        _host.SaveNow();
+        _host.RefreshWeatherWindow();
+    }
+
+    private void WeatherPosYSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherDesktopY = Math.Round(WeatherPosYSlider.Value / 100.0, 3);
+        WeatherPosYValue.Text = $"{WeatherPosYSlider.Value:0}%";
+        _host.SaveNow();
+        _host.RefreshWeatherWindow();
+    }
+
+    private void WeatherOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherDesktopOpacity = Math.Round(WeatherOpacitySlider.Value / 100.0, 3);
+        WeatherOpacityValue.Text = $"{WeatherOpacitySlider.Value:0}%";
+        _host.SaveNow();
+        _host.RefreshWeatherWindow();
+    }
+
+    private void SetWeatherSkinUi()
+    {
+        WeatherSkinDark.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Dark;
+        WeatherSkinLight.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Light;
+        WeatherSkinNeon.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Neon;
+        WeatherSkinWarm.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Warm;
+        WeatherSkinMinimal.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Minimal;
+        WeatherSkinAurora.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Aurora;
+        WeatherSkinSakura.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Sakura;
+        WeatherSkinOcean.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Ocean;
+        WeatherSkinCyber.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Cyber;
+        WeatherSkinStarry.IsChecked = _settings.WeatherDesktopSkin == WeatherSkin.Starry;
+    }
+
+    private void WeatherSkin_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherDesktopSkin = sender switch
+        {
+            _ when sender == WeatherSkinLight => WeatherSkin.Light,
+            _ when sender == WeatherSkinNeon => WeatherSkin.Neon,
+            _ when sender == WeatherSkinWarm => WeatherSkin.Warm,
+            _ when sender == WeatherSkinMinimal => WeatherSkin.Minimal,
+            _ when sender == WeatherSkinAurora => WeatherSkin.Aurora,
+            _ when sender == WeatherSkinSakura => WeatherSkin.Sakura,
+            _ when sender == WeatherSkinOcean => WeatherSkin.Ocean,
+            _ when sender == WeatherSkinCyber => WeatherSkin.Cyber,
+            _ when sender == WeatherSkinStarry => WeatherSkin.Starry,
+            _ => WeatherSkin.Dark,
+        };
+
+        _host.SaveNow();
+        _host.RefreshWeatherWindow();
+    }
+
+    private void WeatherKeyBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherApiKey = WeatherKeyBox.Password.Trim();
+        _host.SaveNow();
+
+        if (_settings.WeatherEnabled) _ = RefreshWeatherAsync();
+    }
+
+    private void InitializeWeatherRegions()
+    {
+        _regionUpdating = true;
+        WeatherProvinceCombo.Items.Clear();
+        foreach (RegionNode province in ChinaRegions.Provinces)
+        {
+            WeatherProvinceCombo.Items.Add(province);
+        }
+
+        _regionUpdating = false;
+        SelectWeatherRegionFromSettings();
+        SyncWeatherRegion();
+    }
+
+    private void SelectWeatherRegionFromSettings()
+    {
+        _regionUpdating = true;
+
+        RegionNode? province = ChinaRegions.FindProvince(_settings.WeatherProvince);
+        if (province == null && _settings.WeatherCity.Length > 0)
+        {
+            province = ChinaRegions.Provinces.FirstOrDefault(p =>
+                p.Children.Any(c => CityMatches(CityDisplayName(p, c), _settings.WeatherCity) ||
+                                    CityMatches(c.Name, _settings.WeatherCity)));
+        }
+
+        province ??= ChinaRegions.Provinces.FirstOrDefault();
+        WeatherProvinceCombo.SelectedItem = province;
+        PopulateCities(province, _settings.WeatherCity, _settings.WeatherDistrict);
+
+        _regionUpdating = false;
+    }
+
+    private static string CityDisplayName(RegionNode province, RegionNode city) =>
+        city.Name == "市辖区" ? province.Name : city.Name;
+
+    private static bool CityMatches(string a, string? b) =>
+        b != null && (a == b || a.TrimEnd('市') == b.TrimEnd('市'));
+
+    private void PopulateCities(RegionNode? province, string? cityName, string? districtName)
+    {
+        WeatherCityCombo.Items.Clear();
+        WeatherDistrictCombo.Items.Clear();
+        if (province == null) return;
+
+        RegionChoice? selected = null;
+        foreach (RegionNode city in province.Children)
+        {
+            var choice = new RegionChoice(CityDisplayName(province, city), city);
+            WeatherCityCombo.Items.Add(choice);
+
+            if (selected == null && (city.Name == cityName || CityMatches(choice.Display, cityName)))
+            {
+                selected = choice;
+            }
+        }
+
+        if (selected == null && WeatherCityCombo.Items.Count > 0)
+        {
+            selected = (RegionChoice)WeatherCityCombo.Items[0];
+        }
+
+        if (selected != null) WeatherCityCombo.SelectedItem = selected;
+        else WeatherCityCombo.SelectedIndex = -1;
+
+        PopulateDistricts(selected?.Node, districtName);
+    }
+
+    private void PopulateDistricts(RegionNode? city, string? districtName)
+    {
+        WeatherDistrictCombo.Items.Clear();
+        if (city == null) return;
+
+        RegionNode? selected = null;
+        foreach (RegionNode district in city.Children)
+        {
+            WeatherDistrictCombo.Items.Add(district);
+
+            if (selected == null && district.Name == districtName)
+            {
+                selected = district;
+            }
+        }
+
+        if (selected == null && WeatherDistrictCombo.Items.Count > 0)
+        {
+            selected = (RegionNode)WeatherDistrictCombo.Items[0];
+        }
+
+        if (selected != null) WeatherDistrictCombo.SelectedItem = selected;
+        else WeatherDistrictCombo.SelectedIndex = -1;
+    }
+
+    private void WeatherProvince_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_regionUpdating) return;
+        if (WeatherProvinceCombo.SelectedItem is not RegionNode province) return;
+
+        _regionUpdating = true;
+        PopulateCities(province, _settings.WeatherCity, null);
+        _regionUpdating = false;
+        OnWeatherRegionChanged();
+    }
+
+    private void WeatherCity_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_regionUpdating) return;
+        if (WeatherCityCombo.SelectedItem is not RegionChoice choice) return;
+
+        _regionUpdating = true;
+        PopulateDistricts(choice.Node, null);
+        _regionUpdating = false;
+        OnWeatherRegionChanged();
+    }
+
+    private void WeatherDistrict_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_regionUpdating) return;
+        OnWeatherRegionChanged();
+    }
+
+    private void OnWeatherRegionChanged()
+    {
+        SyncWeatherRegion();
+        _host.SaveNow();
+
+        if (_settings.WeatherEnabled) _ = RefreshWeatherAsync();
+    }
+
+    private void SyncWeatherRegion()
+    {
+        if (WeatherProvinceCombo.SelectedItem is not RegionNode province) return;
+        if (WeatherCityCombo.SelectedItem is not RegionChoice city) return;
+
+        _settings.WeatherProvince = province.Name;
+        _settings.WeatherCity = city.Node.Name;
+        _settings.WeatherDistrict = WeatherDistrictCombo.SelectedItem is RegionNode district
+            ? district.Name
+            : string.Empty;
+    }
+
+    private void RefreshWeather_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.WeatherApiKey = WeatherKeyBox.Password.Trim();
+        SyncWeatherRegion();
+        _host.SaveNow();
+
+        if (!_settings.WeatherEnabled)
+        {
+            WeatherText.Text = "请先打开天气预报开关。";
+            return;
+        }
+
+        _ = RefreshWeatherAsync();
+    }
+
+    private async Task RefreshWeatherAsync()
+    {
+        if (!_settings.WeatherEnabled)
+        {
+            WeatherText.Text = "未启用";
+            return;
+        }
+
+        string key = WeatherKeyBox.Password.Trim();
+        SyncWeatherRegion();
+
+        string province = _settings.WeatherProvince;
+        string city = _settings.WeatherCity;
+        string district = _settings.WeatherDistrict;
+        _settings.WeatherApiKey = key;
+
+        if (key.Length == 0)
+        {
+            WeatherText.Text = "请填写和风天气 API Key。";
+            return;
+        }
+
+        if (province.Length == 0 || city.Length == 0)
+        {
+            WeatherText.Text = "请选择省份和城市。";
+            return;
+        }
+
+        if (district.Length == 0)
+        {
+            WeatherText.Text = "请选择区县。";
+            return;
+        }
+
+        _weatherCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _weatherCts = cts;
+
+        WeatherText.Text = "正在获取天气…";
+
+        try
+        {
+            WeatherReport report = await WeatherService.FetchAsync(key, province, city, district, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            WeatherText.Text = FormatWeather(report);
+            _host.UpdateWeatherReport(report);
+        }
+        catch (OperationCanceledException)
+        {
+            // 窗口关闭或发起了新请求
+        }
+        catch (WeatherException ex)
+        {
+            if (!cts.IsCancellationRequested)
+            {
+                WeatherText.Text = "天气获取失败:" + ex.Message;
+            }
+        }
+        catch (Exception)
+        {
+            if (!cts.IsCancellationRequested)
+            {
+                WeatherText.Text = "天气获取失败,请稍后重试。";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_weatherCts, cts))
+            {
+                _weatherCts = null;
+            }
+
+            cts.Dispose();
+        }
+    }
+
+    private static string FormatWeather(WeatherReport report)
+    {
+        WeatherNow now = report.Now;
+        var sb = new StringBuilder();
+        sb.AppendLine($"{now.City} · {now.Text} {now.Temp}°C(体感 {now.FeelsLike}°C)");
+        sb.AppendLine($"{now.WindDir} {now.WindScale} 级 · 湿度 {now.Humidity}%");
+
+        if (report.Days.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("未来三天:");
+            foreach (WeatherDay day in report.Days)
+            {
+                sb.AppendLine($"{day.Date}  {day.TextDay}  {day.TempMin}~{day.TempMax}°C");
+            }
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+
     private void LoadTrayIconUi()
     {
         IconSnowflake.IsChecked = _settings.TrayIcon == TrayIconKind.Snowflake;
@@ -462,6 +843,9 @@ public partial class SettingsWindow : Window
             case "Schedule":
                 ShowPage(PageSchedule);
                 break;
+            case "Weather":
+                ShowPage(PageWeather);
+                break;
             case "Display":
                 ShowPage(PageDisplay);
                 break;
@@ -477,6 +861,7 @@ public partial class SettingsWindow : Window
         PageParticles.Visibility = page == PageParticles ? Visibility.Visible : Visibility.Collapsed;
         PageInteraction.Visibility = page == PageInteraction ? Visibility.Visible : Visibility.Collapsed;
         PageSchedule.Visibility = page == PageSchedule ? Visibility.Visible : Visibility.Collapsed;
+        PageWeather.Visibility = page == PageWeather ? Visibility.Visible : Visibility.Collapsed;
         PageDisplay.Visibility = page == PageDisplay ? Visibility.Visible : Visibility.Collapsed;
         PageSystem.Visibility = page == PageSystem ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -823,6 +1208,16 @@ public partial class SettingsWindow : Window
 
         PauseFsToggle.IsChecked = _settings.PauseOnFullscreen;
 
+        WeatherToggle.IsChecked = _settings.WeatherEnabled;
+        WeatherKeyBox.Password = _settings.WeatherApiKey;
+        SelectWeatherRegionFromSettings();
+        WeatherText.Text = _settings.WeatherEnabled ? "正在获取天气…" : "未启用";
+        WeatherDesktopToggle.IsChecked = _settings.WeatherOnDesktop;
+        WeatherPosXSlider.Value = Math.Round(_settings.WeatherDesktopX * 100);
+        WeatherPosYSlider.Value = Math.Round(_settings.WeatherDesktopY * 100);
+        WeatherOpacitySlider.Value = Math.Round(_settings.WeatherDesktopOpacity * 100);
+        SetWeatherSkinUi();
+
         Fps30.IsChecked = _settings.Fps == 30;
         Fps60.IsChecked = _settings.Fps == 60;
         Fps120.IsChecked = _settings.Fps == 120;
@@ -883,6 +1278,9 @@ public partial class SettingsWindow : Window
         PetSpeedValue.Text = $"{_settings.PetFollowSpeed:0.0}×";
         PetOpacityValue.Text = $"{_settings.PetOpacity * 100:0}%";
         PetTrailValue.Text = $"{_settings.PetTrailAmount:0.0}×";
+        WeatherPosXValue.Text = $"{_settings.WeatherDesktopX * 100:0}%";
+        WeatherPosYValue.Text = $"{_settings.WeatherDesktopY * 100:0}%";
+        WeatherOpacityValue.Text = $"{_settings.WeatherDesktopOpacity * 100:0}%";
     }
 
     public void RefreshFromSettings()
@@ -956,6 +1354,16 @@ public partial class SettingsWindow : Window
         LoadTrayIconUi();
         LoadAmbienceUi();
 
+        WeatherToggle.IsChecked = _settings.WeatherEnabled;
+        WeatherKeyBox.Password = _settings.WeatherApiKey;
+        SelectWeatherRegionFromSettings();
+        WeatherText.Text = _settings.WeatherEnabled ? "正在获取天气…" : "未启用";
+        WeatherDesktopToggle.IsChecked = _settings.WeatherOnDesktop;
+        WeatherPosXSlider.Value = Math.Round(_settings.WeatherDesktopX * 100);
+        WeatherPosYSlider.Value = Math.Round(_settings.WeatherDesktopY * 100);
+        WeatherOpacitySlider.Value = Math.Round(_settings.WeatherDesktopOpacity * 100);
+        SetWeatherSkinUi();
+
         ApplyUiTheme();
         BuildThemeChips();
         BuildRotationChips();
@@ -1003,6 +1411,20 @@ public partial class SettingsWindow : Window
         TrailLifeSlider.Value = _settings.TrailLife;
         TrailOpacitySlider.Value = _settings.TrailOpacity;
 
+        ClickSizeSlider.Value = _settings.ClickBurstSize;
+        ClickCountSlider.Value = _settings.ClickBurstCount;
+        ClickSpeedSlider.Value = _settings.ClickBurstSpeed;
+        ClickLifeSlider.Value = _settings.ClickBurstLife;
+        MusicSensitivitySlider.Value = _settings.MusicSensitivity;
+        MusicSizeSlider.Value = _settings.MusicBurstSize;
+        MusicCountSlider.Value = _settings.MusicBurstCount;
+        MusicLifeSlider.Value = _settings.MusicBurstLife;
+        PetSizeSlider.Value = _settings.PetSize;
+        PetSpeedSlider.Value = _settings.PetFollowSpeed;
+        PetOpacitySlider.Value = _settings.PetOpacity;
+        PetTrailSlider.Value = _settings.PetTrailAmount;
+
+        LoadAmbienceUi();
         UpdateLabels();
         _loading = false;
     }
@@ -1571,6 +1993,8 @@ public partial class SettingsWindow : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         SaveWindowPlacement();
+        _settings.WeatherApiKey = WeatherKeyBox.Password.Trim();
+        SyncWeatherRegion();
         _host.SaveNow();
         base.OnClosing(e);
     }
@@ -1578,6 +2002,8 @@ public partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _perfTimer.Stop();
+        _weatherTimer.Stop();
+        _weatherCts?.Cancel();
         _performance.Dispose();
         base.OnClosed(e);
     }

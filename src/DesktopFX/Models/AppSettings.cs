@@ -37,6 +37,20 @@ public enum UiTheme
     Aurora = 11,
 }
 
+public enum WeatherSkin
+{
+    Dark = 0,
+    Light = 1,
+    Neon = 2,
+    Warm = 3,
+    Minimal = 4,
+    Aurora = 5,
+    Sakura = 6,
+    Ocean = 7,
+    Cyber = 8,
+    Starry = 9,
+}
+
 public enum TrayIconKind
 {
     Snowflake = 0,
@@ -89,6 +103,38 @@ public sealed class ThemeProfile
     public double TrailLife { get; set; } = 1.0;
 
     public double TrailOpacity { get; set; } = 1.0;
+
+    public double ClickBurstSize { get; set; } = 1.0;
+
+    public double ClickBurstCount { get; set; } = 1.0;
+
+    public double ClickBurstSpeed { get; set; } = 1.0;
+
+    public double ClickBurstLife { get; set; } = 1.0;
+
+    public double MusicSensitivity { get; set; } = 1.0;
+
+    public double MusicBurstSize { get; set; } = 1.0;
+
+    public double MusicBurstCount { get; set; } = 1.0;
+
+    public double MusicBurstLife { get; set; } = 1.0;
+
+    public double PetSize { get; set; } = 18;
+
+    public double PetFollowSpeed { get; set; } = 1.0;
+
+    public double PetOpacity { get; set; } = 1.0;
+
+    public double PetTrailAmount { get; set; } = 1.0;
+
+    public bool GestureDoubleClick { get; set; } = true;
+
+    public bool GestureDragRibbon { get; set; } = true;
+
+    public bool GestureRightRipple { get; set; } = true;
+
+    public bool TimeMood { get; set; } = true;
 }
 
 public sealed class AppSettings
@@ -208,6 +254,36 @@ public sealed class AppSettings
     /// <summary>右键点击时生成涟漪。</summary>
     public bool GestureRightRipple { get; set; } = true;
 
+    /// <summary>天气预报开关。</summary>
+    public bool WeatherEnabled { get; set; }
+
+    /// <summary>和风天气 API Key(仅保存在本机配置中)。</summary>
+    public string WeatherApiKey { get; set; } = string.Empty;
+
+    /// <summary>天气查询省份。</summary>
+    public string WeatherProvince { get; set; } = string.Empty;
+
+    /// <summary>天气查询城市。</summary>
+    public string WeatherCity { get; set; } = string.Empty;
+
+    /// <summary>天气查询区县。</summary>
+    public string WeatherDistrict { get; set; } = string.Empty;
+
+    /// <summary>在桌面显示天气浮窗。</summary>
+    public bool WeatherOnDesktop { get; set; }
+
+    /// <summary>天气浮窗水平位置(0-1,相对主屏工作区)。</summary>
+    public double WeatherDesktopX { get; set; } = 0.72;
+
+    /// <summary>天气浮窗垂直位置(0-1,相对主屏工作区)。</summary>
+    public double WeatherDesktopY { get; set; } = 0.10;
+
+    /// <summary>天气浮窗不透明度 0.2-1.0。</summary>
+    public double WeatherDesktopOpacity { get; set; } = 0.92;
+
+    /// <summary>天气浮窗皮肤。</summary>
+    public WeatherSkin WeatherDesktopSkin { get; set; } = WeatherSkin.Dark;
+
     public bool AutoStart { get; set; } = false;
 
     public bool PauseOnFullscreen { get; set; } = true;
@@ -272,6 +348,22 @@ public sealed class AppSettings
         profile.TrailDensity = TrailDensity;
         profile.TrailLife = TrailLife;
         profile.TrailOpacity = TrailOpacity;
+        profile.ClickBurstSize = ClickBurstSize;
+        profile.ClickBurstCount = ClickBurstCount;
+        profile.ClickBurstSpeed = ClickBurstSpeed;
+        profile.ClickBurstLife = ClickBurstLife;
+        profile.MusicSensitivity = MusicSensitivity;
+        profile.MusicBurstSize = MusicBurstSize;
+        profile.MusicBurstCount = MusicBurstCount;
+        profile.MusicBurstLife = MusicBurstLife;
+        profile.PetSize = PetSize;
+        profile.PetFollowSpeed = PetFollowSpeed;
+        profile.PetOpacity = PetOpacity;
+        profile.PetTrailAmount = PetTrailAmount;
+        profile.GestureDoubleClick = GestureDoubleClick;
+        profile.GestureDragRibbon = GestureDragRibbon;
+        profile.GestureRightRipple = GestureRightRipple;
+        profile.TimeMood = TimeMood;
     }
 
     /// <summary>应用指定主题保存的参数;首次进入时继承当前参数。</summary>
@@ -293,6 +385,22 @@ public sealed class AppSettings
         TrailDensity = profile.TrailDensity;
         TrailLife = profile.TrailLife;
         TrailOpacity = profile.TrailOpacity;
+        ClickBurstSize = profile.ClickBurstSize;
+        ClickBurstCount = profile.ClickBurstCount;
+        ClickBurstSpeed = profile.ClickBurstSpeed;
+        ClickBurstLife = profile.ClickBurstLife;
+        MusicSensitivity = profile.MusicSensitivity;
+        MusicBurstSize = profile.MusicBurstSize;
+        MusicBurstCount = profile.MusicBurstCount;
+        MusicBurstLife = profile.MusicBurstLife;
+        PetSize = profile.PetSize;
+        PetFollowSpeed = profile.PetFollowSpeed;
+        PetOpacity = profile.PetOpacity;
+        PetTrailAmount = profile.PetTrailAmount;
+        GestureDoubleClick = profile.GestureDoubleClick;
+        GestureDragRibbon = profile.GestureDragRibbon;
+        GestureRightRipple = profile.GestureRightRipple;
+        TimeMood = profile.TimeMood;
     }
 
     public void CopyFrom(AppSettings other)
@@ -370,6 +478,22 @@ public sealed class AppSettings
                 TrailDensity = p.TrailDensity,
                 TrailLife = p.TrailLife,
                 TrailOpacity = p.TrailOpacity,
+                ClickBurstSize = p.ClickBurstSize,
+                ClickBurstCount = p.ClickBurstCount,
+                ClickBurstSpeed = p.ClickBurstSpeed,
+                ClickBurstLife = p.ClickBurstLife,
+                MusicSensitivity = p.MusicSensitivity,
+                MusicBurstSize = p.MusicBurstSize,
+                MusicBurstCount = p.MusicBurstCount,
+                MusicBurstLife = p.MusicBurstLife,
+                PetSize = p.PetSize,
+                PetFollowSpeed = p.PetFollowSpeed,
+                PetOpacity = p.PetOpacity,
+                PetTrailAmount = p.PetTrailAmount,
+                GestureDoubleClick = p.GestureDoubleClick,
+                GestureDragRibbon = p.GestureDragRibbon,
+                GestureRightRipple = p.GestureRightRipple,
+                TimeMood = p.TimeMood,
             })
             .ToList();
     }

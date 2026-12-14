@@ -15,10 +15,15 @@ public static class ThemePackService
     {
         SettingsStore.Save(settings);
 
+        // 主题包不携带天气 Key 等本机隐私信息
+        var exportSettings = new AppSettings();
+        exportSettings.CopyFrom(settings);
+
         using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
-        if (File.Exists(SettingsStore.FilePath))
+        ZipArchiveEntry settingsEntry = zip.CreateEntry("settings.json");
+        using (var writer = new StreamWriter(settingsEntry.Open(), new UTF8Encoding(false)))
         {
-            zip.CreateEntryFromFile(SettingsStore.FilePath, "settings.json");
+            writer.Write(SettingsStore.ToJson(exportSettings));
         }
 
         string folder = SpriteStore.Folder;

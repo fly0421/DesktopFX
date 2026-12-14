@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -39,7 +40,10 @@ public sealed class EffectHost : IDisposable
     private readonly DispatcherTimer _watchTimer;
     private readonly DispatcherTimer _frameTimer;
     private readonly DispatcherTimer _trimTimer;
+    private readonly DispatcherTimer _weatherRefreshTimer;
     private readonly HotkeyWindow? _hotkeySource;
+    private WeatherWindow? _weatherWindow;
+    private WeatherReport? _weatherReport;
     private uint _frameTimerId;
     private int _framePeriodMs;
     private NativeMethods.MultimediaTimerCallback? _frameTimerCallback;
@@ -176,6 +180,9 @@ public sealed class EffectHost : IDisposable
             if (_settingsWindow == null) TrimWorkingSet();
         };
 
+        _weatherRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        _weatherRefreshTimer.Tick += (_, _) => _ = RefreshWeatherSilentlyAsync();
+
         _frameTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(1000.0 / Math.Clamp(_settings.Fps, 15, 240)),
@@ -201,6 +208,9 @@ public sealed class EffectHost : IDisposable
         CheckFestival();
         _fpsWindowStart = Now;
         _lastRenderedAt = Now;
+        _weatherRefreshTimer.Start();
+        if (_settings.WeatherEnabled) _ = RefreshWeatherSilentlyAsync();
+        UpdateWeatherWindow();
         _watchTimer.Start();
         _trimTimer.Start();
         ScheduleWorkingSetTrim(TimeSpan.FromSeconds(10));
@@ -589,6 +599,70 @@ public sealed class EffectHost : IDisposable
         else
         {
             r = 0.72; g = 0.80; b = 1.0; opacity = 0.78;
+        }
+    }
+
+    /// <summary>更新天气数据并刷新桌面天气浮窗。</summary>
+    public void UpdateWeatherReport(WeatherReport? report)
+    {
+        _weatherReport = report;
+        UpdateWeatherWindow();
+    }
+
+    /// <summary>重新应用桌面天气浮窗的开关与位置。</summary>
+    public void RefreshWeatherWindow() => UpdateWeatherWindow();
+
+    private void UpdateWeatherWindow()
+    {
+        bool show = _settings.WeatherEnabled && _settings.WeatherOnDesktop && _weatherReport != null;
+
+        if (!show)
+        {
+            _weatherWindow?.Hide();
+            return;
+        }
+
+        if (_weatherWindow == null)
+        {
+            _weatherWindow = new WeatherWindow();
+        }
+
+        _weatherWindow.SetReport(_weatherReport!);
+        _weatherWindow.ApplyAppearance(_settings.WeatherDesktopSkin, _settings.WeatherDesktopOpacity);
+        _weatherWindow.ApplyPosition(_settings.WeatherDesktopX, _settings.WeatherDesktopY);
+
+        if (!_weatherWindow.IsVisible)
+        {
+            _weatherWindow.Show();
+            _weatherWindow.SendToBottom();
+        }
+    }
+
+    private async Task RefreshWeatherSilentlyAsync()
+    {
+        if (!_settings.WeatherEnabled) return;
+        if (string.IsNullOrWhiteSpace(_settings.WeatherApiKey) ||
+            string.IsNullOrWhiteSpace(_settings.WeatherProvince) ||
+            string.IsNullOrWhiteSpace(_settings.WeatherCity) ||
+            string.IsNullOrWhiteSpace(_settings.WeatherDistrict))
+        {
+            return;
+        }
+
+        try
+        {
+            WeatherReport report = await WeatherService.FetchAsync(
+                _settings.WeatherApiKey,
+                _settings.WeatherProvince,
+                _settings.WeatherCity,
+                _settings.WeatherDistrict,
+                CancellationToken.None);
+
+            UpdateWeatherReport(report);
+        }
+        catch
+        {
+            // 后台刷新失败时保留上一次的天气
         }
     }
 
@@ -1260,7 +1334,11 @@ public sealed class EffectHost : IDisposable
         _watchTimer.Stop();
         _saveTimer.Stop();
         _trimTimer.Stop();
+        _weatherRefreshTimer.Stop();
         SetHighResolutionTimer(false);
+
+        _weatherWindow?.Close();
+        _weatherWindow = null;
 
         if (_hotkeySource != null)
         {

@@ -48,12 +48,15 @@ public static class SettingsStore
         }
     }
 
+    public static string ToJson(AppSettings settings) =>
+        JsonSerializer.Serialize(settings, Options);
+
     public static void Save(AppSettings settings)
     {
         try
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Options));
+            File.WriteAllText(FilePath, ToJson(settings));
         }
         catch
         {
@@ -86,6 +89,21 @@ public static class SettingsStore
         s.PetOpacity = Clamp(s.PetOpacity, 0.1, 1.0, 1.0);
         s.PetTrailAmount = Clamp(s.PetTrailAmount, 0.2, 3.0, 1.0);
         s.FestivalLastDate ??= string.Empty;
+        s.WeatherApiKey = (s.WeatherApiKey ?? string.Empty).Trim();
+        s.WeatherProvince = (s.WeatherProvince ?? string.Empty).Trim();
+        s.WeatherCity = (s.WeatherCity ?? string.Empty).Trim();
+        s.WeatherDistrict = (s.WeatherDistrict ?? string.Empty).Trim();
+        if (s.WeatherApiKey.Length > 128) s.WeatherApiKey = s.WeatherApiKey[..128];
+        if (s.WeatherProvince.Length > 40) s.WeatherProvince = s.WeatherProvince[..40];
+        if (s.WeatherCity.Length > 40) s.WeatherCity = s.WeatherCity[..40];
+        if (s.WeatherDistrict.Length > 40) s.WeatherDistrict = s.WeatherDistrict[..40];
+        s.WeatherDesktopX = Clamp(s.WeatherDesktopX, 0.0, 1.0, 0.72);
+        s.WeatherDesktopY = Clamp(s.WeatherDesktopY, 0.0, 1.0, 0.10);
+        s.WeatherDesktopOpacity = Clamp(s.WeatherDesktopOpacity, 0.2, 1.0, 0.92);
+        if (!System.Enum.IsDefined(typeof(WeatherSkin), s.WeatherDesktopSkin))
+        {
+            s.WeatherDesktopSkin = WeatherSkin.Dark;
+        }
         s.WindowWidth = Clamp(s.WindowWidth, 720, 10000, 880);
         s.WindowHeight = Clamp(s.WindowHeight, 560, 10000, 600);
         s.NightStart = NormalizeTime(s.NightStart, "23:00");
@@ -129,6 +147,18 @@ public static class SettingsStore
             profile.TrailDensity = Clamp(profile.TrailDensity, 0.2, 3.0, 1.0);
             profile.TrailLife = Clamp(profile.TrailLife, 0.3, 2.0, 1.0);
             profile.TrailOpacity = Clamp(profile.TrailOpacity, 0.1, 1.0, 1.0);
+            profile.ClickBurstSize = Clamp(profile.ClickBurstSize, 0.3, 3.0, 1.0);
+            profile.ClickBurstCount = Clamp(profile.ClickBurstCount, 0.2, 3.0, 1.0);
+            profile.ClickBurstSpeed = Clamp(profile.ClickBurstSpeed, 0.3, 3.0, 1.0);
+            profile.ClickBurstLife = Clamp(profile.ClickBurstLife, 0.3, 2.0, 1.0);
+            profile.MusicSensitivity = Clamp(profile.MusicSensitivity, 0.3, 3.0, 1.0);
+            profile.MusicBurstSize = Clamp(profile.MusicBurstSize, 0.3, 3.0, 1.0);
+            profile.MusicBurstCount = Clamp(profile.MusicBurstCount, 0.2, 3.0, 1.0);
+            profile.MusicBurstLife = Clamp(profile.MusicBurstLife, 0.3, 2.0, 1.0);
+            profile.PetSize = Clamp(profile.PetSize, 6, 64, 18);
+            profile.PetFollowSpeed = Clamp(profile.PetFollowSpeed, 0.3, 3.0, 1.0);
+            profile.PetOpacity = Clamp(profile.PetOpacity, 0.1, 1.0, 1.0);
+            profile.PetTrailAmount = Clamp(profile.PetTrailAmount, 0.2, 3.0, 1.0);
         }
 
         return s;
