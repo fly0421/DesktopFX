@@ -387,6 +387,59 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void WeatherThemeToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        _settings.WeatherThemeEnabled = WeatherThemeToggle.IsChecked == true;
+        _host.SaveNow();
+        _host.RefreshWeatherTheme();
+    }
+
+    private void ScenePreset_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        ScenePreset preset = sender switch
+        {
+            _ when sender == SceneFocus => ScenePreset.Focus,
+            _ when sender == SceneNight => ScenePreset.Night,
+            _ when sender == SceneParty => ScenePreset.Party,
+            _ when sender == SceneRainy => ScenePreset.Rainy,
+            _ when sender == SceneMinimal => ScenePreset.Minimal,
+            _ => ScenePreset.None,
+        };
+
+        _host.ApplyScenePreset(preset);
+    }
+
+    private void SetScenePresetUi()
+    {
+        SceneNone.IsChecked = _settings.ScenePreset == ScenePreset.None;
+        SceneFocus.IsChecked = _settings.ScenePreset == ScenePreset.Focus;
+        SceneNight.IsChecked = _settings.ScenePreset == ScenePreset.Night;
+        SceneParty.IsChecked = _settings.ScenePreset == ScenePreset.Party;
+        SceneRainy.IsChecked = _settings.ScenePreset == ScenePreset.Rainy;
+        SceneMinimal.IsChecked = _settings.ScenePreset == ScenePreset.Minimal;
+    }
+
+    /// <summary>只刷新场景预设的选中状态,不重建整个设置页。</summary>
+    public void RefreshScenePresetUi()
+    {
+        _loading = true;
+        SetScenePresetUi();
+        _loading = false;
+    }
+
+    /// <summary>拖动任务栏小条后同步"距右侧"滑块。</summary>
+    public void RefreshSystemMonitorPosition()
+    {
+        _loading = true;
+        SystemMonitorOffsetSlider.Value = Math.Round(_settings.SystemMonitorOffsetX);
+        SystemMonitorOffsetValue.Text = $"{_settings.SystemMonitorOffsetX:0}";
+        _loading = false;
+    }
+
     private void WeatherDesktopToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -1267,6 +1320,7 @@ public partial class SettingsWindow : Window
         SystemMonitorScaleSlider.Value = Math.Round(_settings.SystemMonitorScale * 100);
 
         WeatherToggle.IsChecked = _settings.WeatherEnabled;
+        WeatherThemeToggle.IsChecked = _settings.WeatherThemeEnabled;
         WeatherKeyBox.Password = _settings.WeatherApiKey;
         SelectWeatherRegionFromSettings();
         WeatherText.Text = _settings.WeatherEnabled ? "正在获取天气…" : "未启用";
@@ -1277,6 +1331,7 @@ public partial class SettingsWindow : Window
         WeatherScaleSlider.Value = Math.Round(_settings.WeatherDesktopScale * 100);
         SetWeatherSkinUi();
         SetSystemMonitorSkinUi();
+        SetScenePresetUi();
 
         Fps30.IsChecked = _settings.Fps == 30;
         Fps60.IsChecked = _settings.Fps == 60;
@@ -1355,6 +1410,12 @@ public partial class SettingsWindow : Window
         ModeLayer.IsChecked = _settings.Mode == DisplayMode.DesktopLayer;
         ModeOverlay.IsChecked = _settings.Mode == DisplayMode.Overlay;
 
+        SizeSlider.Value = _settings.SizeScale;
+        DensitySlider.Value = _settings.Density;
+        SpeedSlider.Value = _settings.Speed;
+        WindSlider.Value = _settings.WindAngle;
+        OpacitySlider.Value = _settings.Opacity;
+
         TrailToggle.IsChecked = _settings.TrailEnabled;
         TrailSizeSlider.Value = _settings.TrailSize;
         TrailDensitySlider.Value = _settings.TrailDensity;
@@ -1419,6 +1480,7 @@ public partial class SettingsWindow : Window
         LoadAmbienceUi();
 
         WeatherToggle.IsChecked = _settings.WeatherEnabled;
+        WeatherThemeToggle.IsChecked = _settings.WeatherThemeEnabled;
         WeatherKeyBox.Password = _settings.WeatherApiKey;
         SelectWeatherRegionFromSettings();
         WeatherText.Text = _settings.WeatherEnabled ? "正在获取天气…" : "未启用";
@@ -1431,6 +1493,7 @@ public partial class SettingsWindow : Window
         SystemMonitorScaleSlider.Value = Math.Round(_settings.SystemMonitorScale * 100);
         SetWeatherSkinUi();
         SetSystemMonitorSkinUi();
+        SetScenePresetUi();
 
         ApplyUiTheme();
         BuildThemeChips();

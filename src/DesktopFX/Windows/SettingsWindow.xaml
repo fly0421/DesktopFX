@@ -398,6 +398,28 @@
                     <StackPanel Margin="0,0,8,16">
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
+                                <TextBlock Text="场景模式" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="一键套用主题、粒子密度、轨迹、点击特效、音乐和帧率;手动修改任意参数后自动回到自定义。"
+                                           Style="{StaticResource Hint}" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                                <WrapPanel>
+                                    <RadioButton x:Name="SceneNone" GroupName="ScenePreset" Style="{StaticResource ChipRadio}"
+                                                 Content="自定义" Margin="0,0,8,8" Checked="ScenePreset_Checked"/>
+                                    <RadioButton x:Name="SceneFocus" GroupName="ScenePreset" Style="{StaticResource ChipRadio}"
+                                                 Content="专注" Margin="0,0,8,8" Checked="ScenePreset_Checked"/>
+                                    <RadioButton x:Name="SceneNight" GroupName="ScenePreset" Style="{StaticResource ChipRadio}"
+                                                 Content="夜间" Margin="0,0,8,8" Checked="ScenePreset_Checked"/>
+                                    <RadioButton x:Name="SceneParty" GroupName="ScenePreset" Style="{StaticResource ChipRadio}"
+                                                 Content="派对" Margin="0,0,8,8" Checked="ScenePreset_Checked"/>
+                                    <RadioButton x:Name="SceneRainy" GroupName="ScenePreset" Style="{StaticResource ChipRadio}"
+                                                 Content="雨天" Margin="0,0,8,8" Checked="ScenePreset_Checked"/>
+                                    <RadioButton x:Name="SceneMinimal" GroupName="ScenePreset" Style="{StaticResource ChipRadio}"
+                                                 Content="极简" Margin="0,0,8,8" Checked="ScenePreset_Checked"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
                                 <TextBlock Text="主题" Style="{StaticResource SectionTitle}"/>
                                 <WrapPanel x:Name="ThemePanel"/>
                             </StackPanel>
@@ -1327,6 +1349,23 @@
                                            Style="{StaticResource Hint}" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock Text="天气联动主题" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="根据实时天气和昼夜自动切换桌面主题"
+                                                   Style="{StaticResource Hint}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="WeatherThemeToggle" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Style="{StaticResource Switch}"
+                                              Checked="WeatherThemeToggle_Changed" Unchecked="WeatherThemeToggle_Changed"/>
+                                </Grid>
+                                <TextBlock Text="下雨 → 细雨(夜间霓虹雨)、雷雨 → 雷雨、下雪 → 飘雪、雾 → 云海、霾 → 水墨、晴昼 → 云隙光、晴夜 → 星轨、多云/阴 → 云海/星云。需要先开启天气预报并填写 Key;与主题轮换或场景模式同时开启时,以主题轮换/场景模式为准。"
+                                           Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 
@@ -1428,7 +1467,7 @@
                                                  Content="透明" Margin="0,0,8,8" Checked="SystemMonitorSkin_Checked"/>
                                 </WrapPanel>
 
-                                <TextBlock Text="Windows 不允许第三方直接嵌入任务栏,这里用置顶小窗覆盖在托盘左侧显示。"
+                                <TextBlock Text="Windows 不允许第三方直接嵌入任务栏,这里用置顶小窗覆盖在托盘左侧显示;全屏应用前台时会自动隐藏。"
                                            Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>

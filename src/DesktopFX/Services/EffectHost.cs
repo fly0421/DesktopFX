@@ -97,6 +97,10 @@ public sealed class EffectHost : IDisposable
     private bool _fallbackOverlay;
     private int _fallbackRetrySeconds;
     private bool _rotationInitialized;
+    private string _weatherSceneKey = string.Empty;
+    private bool _applyingScene;
+    private DateTime _temporaryPauseUntil = DateTime.MinValue;
+    private bool _temporaryPaused;
     private bool _highResolutionTimer;
     private int _displayRefreshRate;
     private bool _disposed;
@@ -616,6 +620,45 @@ public sealed class EffectHost : IDisposable
     {
         _weatherReport = report;
         UpdateWeatherWindow();
+        ApplyWeatherThemeIfNeeded(force: false);
+    }
+
+    /// <summary>重新应用天气联动主题(设置开关变化时调用)。</summary>
+    public void RefreshWeatherTheme()
+    {
+        _weatherSceneKey = string.Empty;
+        ApplyWeatherThemeIfNeeded(force: true);
+    }
+
+    /// <summary>根据实时天气与昼夜自动切换主题。</summary>
+    private void ApplyWeatherThemeIfNeeded(bool force)
+    {
+        if (!_settings.WeatherThemeEnabled) return;
+        if (_settings.ThemeRotationEnabled) return;
+        if (_settings.ScenePreset != ScenePreset.None) return;
+        if (_weatherReport == null) return;
+        if (IsFestivalThemeActiveToday()) return;
+
+        DateTime now = DateTime.Now;
+        string text = _weatherReport.Now.Text;
+        string key = WeatherThemeScene.GetSceneKey(text, now);
+        if (string.IsNullOrEmpty(key)) return;
+        if (!force && key == _weatherSceneKey) return;
+
+        _weatherSceneKey = key;
+        ThemeKind? target = WeatherThemeScene.Resolve(text, now);
+        if (!target.HasValue || _settings.Theme == target.Value) return;
+
+        SwitchTheme(target.Value);
+        _settingsWindow?.RefreshFromSettings();
+    }
+
+    private bool IsFestivalThemeActiveToday()
+    {
+        if (!_settings.FestivalMode) return false;
+        DateTime today = DateTime.Today;
+        if (_settings.FestivalLastDate != today.ToString("yyyy-MM-dd")) return false;
+        return TryGetFestival(today, out _, out _);
     }
 
     /// <summary>重新应用桌面天气浮窗的开关与位置。</summary>
@@ -725,7 +768,8 @@ public sealed class EffectHost : IDisposable
     {
         _tray.SetFps(ActualFps);
 
-        if (!_settings.SystemMonitorEnabled)
+        // 全屏应用(游戏/视频)前台时隐藏任务栏小条,避免置顶挡住全屏内容。
+        if (!_settings.SystemMonitorEnabled || FullscreenDetector.IsFullscreenActive())
         {
             _systemMonitorWindow?.Hide();
             return;
@@ -738,6 +782,16 @@ public sealed class EffectHost : IDisposable
             _systemMonitorWindow = new SystemMonitorWindow();
             _systemMonitorWindow.CleanupRequested += () =>
                 _dispatcher.BeginInvoke(new Action(RequestMemoryCleanup));
+            _systemMonitorWindow.OpenSettingsRequested += () =>
+                _dispatcher.BeginInvoke(new Action(ShowSettings));
+            _systemMonitorWindow.PauseRequested += () =>
+                _dispatcher.BeginInvoke(new Action(ToggleTemporaryPause));
+            _systemMonitorWindow.ThemeSelected += kind =>
+                _dispatcher.BeginInvoke(new Action(() => SetTheme(kind)));
+            _systemMonitorWindow.OffsetChanged += offset =>
+                _dispatcher.BeginInvoke(new Action(() => OnMonitorOffsetChanged(offset)));
+            _systemMonitorWindow.SetCurrentTheme(_settings.Theme);
+            _systemMonitorWindow.SetTemporaryPause(_temporaryPaused);
         }
 
         _systemMonitorWindow.ApplySkin(_settings.SystemMonitorSkin);
@@ -853,6 +907,13 @@ public sealed class EffectHost : IDisposable
 
     public void ApplySettings()
     {
+        // 手动修改任何参数/主题后,场景预设回到"自定义"。
+        if (!_applyingScene && _settings.ScenePreset != ScenePreset.None)
+        {
+            _settings.ScenePreset = ScenePreset.None;
+            _settingsWindow?.RefreshScenePresetUi();
+        }
+
         bool modeChanged = _settings.Mode != _appliedMode;
         bool enabledChanged = _settings.Enabled != _appliedEnabled;
         bool trailChanged = _settings.TrailEnabled != _appliedTrailEnabled;
@@ -899,9 +960,11 @@ public sealed class EffectHost : IDisposable
             UpdateVisibility();
         }
 
-        _tray.SetPaused(!_settings.Enabled);
+        _tray.SetPaused(!_settings.Enabled || _temporaryPaused);
         _tray.SetCurrentTheme(_settings.Theme);
         _tray.SetIcon(_settings.TrayIcon);
+        _systemMonitorWindow?.SetCurrentTheme(_settings.Theme);
+        _systemMonitorWindow?.SetTemporaryPause(_temporaryPaused);
 
         // 当前生效的参数始终同步到当前主题,切换主题时再取回对应配置
         _settings.SaveThemeProfile(_settings.Theme);
@@ -918,6 +981,113 @@ public sealed class EffectHost : IDisposable
         _settings.ApplyThemeProfile(kind);
         ApplySettings();
         _tray.SetCurrentTheme(kind);
+    }
+
+    private sealed record ScenePresetDefinition(
+        ThemeKind Theme,
+        double SizeScale,
+        int Density,
+        double Speed,
+        double Opacity,
+        int Fps,
+        bool TrailEnabled,
+        double TrailSize,
+        double TrailDensity,
+        double TrailLife,
+        double TrailOpacity,
+        bool ClickEffects,
+        double ClickBurstSize,
+        double ClickBurstCount,
+        double ClickBurstSpeed,
+        double ClickBurstLife,
+        bool MusicReactive,
+        bool PetEnabled);
+
+    private static ScenePresetDefinition GetScenePreset(ScenePreset preset) => preset switch
+    {
+        ScenePreset.Focus => new ScenePresetDefinition(
+            ThemeKind.Ink, 0.9, 80, 0.8, 0.55, 60,
+            true, 0.8, 0.5, 1.0, 0.6,
+            false, 1, 1, 1, 1,
+            false, false),
+
+        ScenePreset.Night => new ScenePresetDefinition(
+            ThemeKind.StarTrails, 1.0, 110, 0.8, 0.75, 60,
+            true, 0.9, 0.9, 1.2, 0.8,
+            true, 1, 1, 1, 1,
+            false, false),
+
+        ScenePreset.Party => new ScenePresetDefinition(
+            ThemeKind.Fireworks, 1.2, 230, 1.3, 0.95, 120,
+            true, 1.2, 1.2, 1.0, 1.0,
+            true, 1.5, 1.6, 1.3, 1.2,
+            true, false),
+
+        ScenePreset.Rainy => new ScenePresetDefinition(
+            ThemeKind.Rain, 1.0, 180, 1.1, 0.85, 60,
+            true, 1.0, 1.0, 1.0, 0.9,
+            true, 1, 1, 1, 1,
+            false, false),
+
+        ScenePreset.Minimal => new ScenePresetDefinition(
+            ThemeKind.Starlight, 0.8, 45, 0.7, 0.5, 60,
+            false, 0.8, 0.5, 1.0, 0.5,
+            false, 1, 1, 1, 1,
+            false, false),
+
+        _ => new ScenePresetDefinition(
+            ThemeKind.Snow, 1.0, 140, 1.0, 0.9, 60,
+            true, 1.0, 1.0, 1.0, 1.0,
+            true, 1, 1, 1, 1,
+            false, false),
+    };
+
+    /// <summary>套用一键场景预设(主题 + 粒子 + 轨迹 + 点击 + 帧率)。</summary>
+    public void ApplyScenePreset(ScenePreset preset)
+    {
+        if (preset == ScenePreset.None)
+        {
+            _settings.ScenePreset = ScenePreset.None;
+            SaveNow();
+            _settingsWindow?.RefreshScenePresetUi();
+            return;
+        }
+
+        _applyingScene = true;
+        try
+        {
+            _settings.SaveThemeProfile(_settings.Theme);
+            ScenePresetDefinition p = GetScenePreset(preset);
+
+            _settings.Theme = p.Theme;
+            _settings.SizeScale = p.SizeScale;
+            _settings.Density = p.Density;
+            _settings.Speed = p.Speed;
+            _settings.Opacity = p.Opacity;
+            _settings.Fps = p.Fps;
+            _settings.TrailEnabled = p.TrailEnabled;
+            _settings.TrailSize = p.TrailSize;
+            _settings.TrailDensity = p.TrailDensity;
+            _settings.TrailLife = p.TrailLife;
+            _settings.TrailOpacity = p.TrailOpacity;
+            _settings.ClickEffects = p.ClickEffects;
+            _settings.ClickBurstSize = p.ClickBurstSize;
+            _settings.ClickBurstCount = p.ClickBurstCount;
+            _settings.ClickBurstSpeed = p.ClickBurstSpeed;
+            _settings.ClickBurstLife = p.ClickBurstLife;
+            _settings.MusicReactive = p.MusicReactive;
+            _settings.PetEnabled = p.PetEnabled;
+            _settings.ScenePreset = preset;
+
+            ApplySettings();
+            SaveNow();
+        }
+        finally
+        {
+            _applyingScene = false;
+        }
+
+        _settingsWindow?.RefreshFromSettings();
     }
 
     private void ApplyPowerProfile()
@@ -1154,8 +1324,37 @@ public sealed class EffectHost : IDisposable
         return true;
     }
 
+    /// <summary>暂停特效一段时间,到时自动恢复。</summary>
+    public void PauseFor(TimeSpan duration)
+    {
+        _temporaryPauseUntil = DateTime.UtcNow + duration;
+        UpdateTemporaryPauseState(force: true);
+    }
+
+    public void ResumeTemporaryPause()
+    {
+        _temporaryPauseUntil = DateTime.MinValue;
+        UpdateTemporaryPauseState(force: true);
+    }
+
+    private void UpdateTemporaryPauseState(bool force = false)
+    {
+        bool paused = DateTime.UtcNow < _temporaryPauseUntil;
+        if (!force && paused == _temporaryPaused) return;
+
+        _temporaryPaused = paused;
+        UpdateVisibility();
+        _systemMonitorWindow?.SetTemporaryPause(paused);
+    }
+
     private void ToggleEnabled()
     {
+        if (_temporaryPaused)
+        {
+            ResumeTemporaryPause();
+            return;
+        }
+
         _settings.Enabled = !_settings.Enabled;
         _appliedEnabled = _settings.Enabled;
         UpdateVisibility();
@@ -1172,10 +1371,10 @@ public sealed class EffectHost : IDisposable
         _visible = anyMonitor &&
                    (_settings.Enabled || _settings.TrailEnabled || _settings.ClickEffects ||
                     _settings.PetEnabled || musicVisible)
-                   && !_fullscreenPaused && !_nightPaused;
+                   && !_fullscreenPaused && !_nightPaused && !_temporaryPaused;
         _compositor?.SetVisible(_visible);
         _window?.SetVisible(_visible);
-        _tray.SetPaused(!_settings.Enabled);
+        _tray.SetPaused(!_settings.Enabled || _temporaryPaused);
         _lastTick = Now;
     }
 
@@ -1310,6 +1509,20 @@ public sealed class EffectHost : IDisposable
         _settingsWindow?.RefreshFromSettings();
     }
 
+    private void ToggleTemporaryPause()
+    {
+        if (_temporaryPaused) ResumeTemporaryPause();
+        else PauseFor(TimeSpan.FromMinutes(30));
+    }
+
+    private void OnMonitorOffsetChanged(double offset)
+    {
+        _settings.SystemMonitorOffsetX = Math.Clamp(Math.Round(offset), 0, 1200);
+        _systemMonitorWindow?.ApplyPosition(_settings.SystemMonitorOffsetX);
+        _settingsWindow?.RefreshSystemMonitorPosition();
+        SaveNow();
+    }
+
     private void CheckFestival()
     {
         if (!_settings.FestivalMode) return;
@@ -1364,6 +1577,8 @@ public sealed class EffectHost : IDisposable
         CheckFestival();
         UpdateScenarios();
         CheckThemeRotation();
+        ApplyWeatherThemeIfNeeded(force: false);
+        UpdateTemporaryPauseState();
 
         // 用户可能在系统设置里把显示器切到 120/144Hz,这里定期重新检测,
         // 避免启动时读到 60Hz 后一直按 60 帧封顶。

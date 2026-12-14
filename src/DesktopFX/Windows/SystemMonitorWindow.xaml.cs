@@ -1,19 +1,26 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
+using DesktopFX.Engine;
 using DesktopFX.Interop;
 using DesktopFX.Models;
 
 namespace DesktopFX.Windows;
 
 /// <summary>
-/// 置顶、点击穿透的系统监控小条,覆盖在任务栏托盘左侧。
+/// 置顶的系统监控小条,覆盖在任务栏托盘左侧。
+/// 支持点击清理内存、悬停查看曲线、右键菜单、拖动调整位置。
 /// </summary>
 public partial class SystemMonitorWindow : Window
 {
+    private const int HistoryCapacity = 60;
+
     private IntPtr _hwnd;
     private NativeMethods.WinEventProc? _foregroundHook;
     private IntPtr _foregroundHookHandle;
@@ -23,15 +30,62 @@ public partial class SystemMonitorWindow : Window
     private double _scale = 1.0;
     private double _lastOffset = 240;
 
+    private readonly List<double> _cpuHistory = new();
+    private readonly List<double> _memHistory = new();
+    private double _lastCpu;
+    private double _lastMem;
+    private MonitorGraphWindow? _graphWindow;
+    private bool _hovering;
+
+    private ContextMenu? _menu;
+    private ThemeKind _currentTheme = ThemeKind.Snow;
+    private bool _tempPaused;
+
+    private bool _dragging;
+    private bool _dragMoved;
+    private Point _dragStart;
+    private double _dragStartLeft;
+
     /// <summary>点击监控小条时触发(用于执行内存清理)。</summary>
     public event Action? CleanupRequested;
+
+    /// <summary>右键菜单"打开设置"。</summary>
+    public event Action? OpenSettingsRequested;
+
+    /// <summary>右键菜单"暂停 30 分钟 / 恢复特效"。</summary>
+    public event Action? PauseRequested;
+
+    /// <summary>右键菜单选择主题。</summary>
+    public event Action<ThemeKind>? ThemeSelected;
+
+    /// <summary>拖动小条后新的"距右侧"偏移。</summary>
+    public event Action<double>? OffsetChanged;
 
     public SystemMonitorWindow()
     {
         InitializeComponent();
         SourceInitialized += OnSourceInitialized;
 
-        Pill.MouseLeftButtonUp += (_, _) => CleanupRequested?.Invoke();
+        Pill.MouseLeftButtonDown += OnPillMouseLeftButtonDown;
+        Pill.MouseMove += OnPillMouseMove;
+        Pill.MouseLeftButtonUp += OnPillMouseLeftButtonUp;
+        Pill.LostMouseCapture += (_, _) =>
+        {
+            if (_dragging)
+            {
+                _dragging = false;
+                _dragMoved = false;
+            }
+        };
+
+        Pill.MouseEnter += (_, _) => ShowGraph();
+        Pill.MouseLeave += (_, _) => HideGraph();
+        Pill.ContextMenu = CreateContextMenu();
+
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) HideGraph();
+        };
 
         // 任务栏激活后会把自身提到置顶窗口的上方。定时轻量地重新置顶,
         // 保证小条在任务栏区域的任何点击后都能立刻回到最上层。
@@ -42,6 +96,64 @@ public partial class SystemMonitorWindow : Window
         _resultTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         _resultTimer.Tick += (_, _) => RestoreNormal();
     }
+
+    private ContextMenu CreateContextMenu()
+    {
+        _menu = new ContextMenu
+        {
+            FontFamily = new FontFamily("Microsoft YaHei UI"),
+            FontSize = 12.5,
+        };
+        _menu.Opened += (_, _) => BuildMenuItems();
+        BuildMenuItems();
+        return _menu;
+    }
+
+    private void BuildMenuItems()
+    {
+        if (_menu == null) return;
+        _menu.Items.Clear();
+
+        var clean = new MenuItem { Header = "清理内存" };
+        clean.Click += (_, _) => CleanupRequested?.Invoke();
+        _menu.Items.Add(clean);
+
+        var pause = new MenuItem { Header = _tempPaused ? "恢复特效" : "暂停 30 分钟" };
+        pause.Click += (_, _) => PauseRequested?.Invoke();
+        _menu.Items.Add(pause);
+
+        var settings = new MenuItem { Header = "打开设置" };
+        settings.Click += (_, _) => OpenSettingsRequested?.Invoke();
+        _menu.Items.Add(settings);
+
+        _menu.Items.Add(new Separator());
+
+        var themeRoot = new MenuItem { Header = "切换主题" };
+        foreach (ThemeKind kind in ThemeCatalog.Order)
+        {
+            var item = new MenuItem
+            {
+                Header = ThemeCatalog.Get(kind).Name,
+                IsCheckable = true,
+                IsChecked = kind == _currentTheme,
+                Tag = kind,
+            };
+            item.Click += (sender, _) =>
+            {
+                if (sender is MenuItem mi && mi.Tag is ThemeKind k)
+                {
+                    ThemeSelected?.Invoke(k);
+                }
+            };
+            themeRoot.Items.Add(item);
+        }
+
+        _menu.Items.Add(themeRoot);
+    }
+
+    public void SetCurrentTheme(ThemeKind kind) => _currentTheme = kind;
+
+    public void SetTemporaryPause(bool paused) => _tempPaused = paused;
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
@@ -69,6 +181,10 @@ public partial class SystemMonitorWindow : Window
         Closed += (_, _) =>
         {
             _topmostTimer.Stop();
+            _resultTimer.Stop();
+
+            _graphWindow?.Close();
+            _graphWindow = null;
 
             if (_foregroundHookHandle != IntPtr.Zero)
             {
@@ -101,10 +217,157 @@ public partial class SystemMonitorWindow : Window
 
     public void SetValues(double cpuPercent, double memoryPercent, double usedGb, double totalGb)
     {
+        double cpu = Math.Clamp(cpuPercent, 0.0, 100.0);
+        double mem = Math.Clamp(memoryPercent, 0.0, 100.0);
+        _lastCpu = cpu;
+        _lastMem = mem;
+
+        AppendHistory(_cpuHistory, cpu);
+        AppendHistory(_memHistory, mem);
+
         // 固定两位显示:5% 显示为 05%,10% 显示为 10%,宽度不会跳动。
-        CpuText.Text = $"{Math.Clamp(cpuPercent, 0.0, 100.0):00}%";
-        MemText.Text = $"{Math.Clamp(memoryPercent, 0.0, 100.0):00}%";
-        ToolTip = $"CPU {Math.Clamp(cpuPercent, 0.0, 100.0):0}% · 内存 {usedGb:0.0} / {totalGb:0.0} GB · 点击清理内存";
+        CpuText.Text = $"{cpu:00}%";
+        MemText.Text = $"{mem:00}%";
+        ToolTip = $"CPU {cpu:0}% · 内存 {usedGb:0.0} / {totalGb:0.0} GB · 点击清理 · 拖动调整位置 · 右键菜单";
+
+        if (_hovering) UpdateGraph();
+    }
+
+    private static void AppendHistory(List<double> history, double value)
+    {
+        history.Add(value);
+        if (history.Count > HistoryCapacity)
+        {
+            history.RemoveAt(0);
+        }
+    }
+
+    private void ShowGraph()
+    {
+        _hovering = true;
+        if (_dragging) return;
+
+        if (_graphWindow == null)
+        {
+            _graphWindow = new MonitorGraphWindow();
+        }
+
+        UpdateGraph();
+        PositionGraph();
+        if (!_graphWindow.IsVisible)
+        {
+            _graphWindow.Show();
+        }
+
+        PositionGraph();
+        _graphWindow.EnsureTopmost();
+    }
+
+    private void HideGraph()
+    {
+        _hovering = false;
+        _graphWindow?.Hide();
+    }
+
+    private void UpdateGraph()
+    {
+        if (_graphWindow == null) return;
+        UpdateGraphColors();
+        _graphWindow.Update(_lastCpu, _lastMem, _cpuHistory, _memHistory);
+    }
+
+    private void UpdateGraphColors()
+    {
+        if (_graphWindow == null) return;
+
+        Brush background = Pill.Background;
+        Brush border = Pill.BorderBrush;
+        if (_skin == SystemMonitorSkin.Transparent)
+        {
+            background = new SolidColorBrush(Color.FromArgb(0xE6, 0x11, 0x16, 0x20));
+            border = new SolidColorBrush(Color.FromArgb(0x66, 0x3A, 0x43, 0x55));
+        }
+
+        _graphWindow.ApplyColors(background, border, CpuLabel.Foreground, CpuText.Foreground, MemText.Foreground);
+    }
+
+    private void PositionGraph()
+    {
+        if (_graphWindow == null) return;
+
+        _graphWindow.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double width = _graphWindow.DesiredSize.Width > 0 ? _graphWindow.DesiredSize.Width : 190;
+        double height = _graphWindow.DesiredSize.Height > 0 ? _graphWindow.DesiredSize.Height : 74;
+
+        double screenWidth = SystemParameters.PrimaryScreenWidth;
+        double left = Left + (ActualWidth - width) / 2.0;
+        left = Math.Clamp(left, 4, Math.Max(4, screenWidth - width - 4));
+
+        double top = Top - height - 8;
+        if (top < 4) top = Top + ActualHeight + 8;
+
+        _graphWindow.Left = left;
+        _graphWindow.Top = top;
+    }
+
+    private Point GetScreenDip(MouseEventArgs e)
+    {
+        Point p = PointToScreen(e.GetPosition(this));
+        PresentationSource? source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget != null)
+        {
+            p = source.CompositionTarget.TransformFromDevice.Transform(p);
+        }
+
+        return p;
+    }
+
+    private void OnPillMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragging = true;
+        _dragMoved = false;
+        _dragStart = GetScreenDip(e);
+        _dragStartLeft = Left;
+        HideGraph();
+        Pill.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnPillMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_dragging) return;
+
+        Point p = GetScreenDip(e);
+        double dx = p.X - _dragStart.X;
+        if (!_dragMoved && Math.Abs(dx) < 4) return;
+
+        _dragMoved = true;
+        double screenWidth = SystemParameters.PrimaryScreenWidth;
+        double maxLeft = Math.Max(0, screenWidth - ActualWidth);
+        Left = Math.Clamp(_dragStartLeft + dx, 0, maxLeft);
+        e.Handled = true;
+    }
+
+    private void OnPillMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_dragging) return;
+
+        _dragging = false;
+        Pill.ReleaseMouseCapture();
+
+        if (_dragMoved)
+        {
+            double screenWidth = SystemParameters.PrimaryScreenWidth;
+            double newOffset = Math.Clamp(screenWidth - (Left + ActualWidth), 0, 1200);
+            _lastOffset = newOffset;
+            OffsetChanged?.Invoke(newOffset);
+        }
+        else
+        {
+            CleanupRequested?.Invoke();
+        }
+
+        e.Handled = true;
     }
 
     /// <summary>整体缩放监控小条 0.6-2.0 倍。</summary>
@@ -239,6 +502,11 @@ public partial class SystemMonitorWindow : Window
                 Opacity = 0.7,
             }
             : null;
+
+        if (_graphWindow != null)
+        {
+            UpdateGraphColors();
+        }
     }
 
     /// <summary>点击后立即在任务栏小条内显示清理状态。</summary>
@@ -306,6 +574,8 @@ public partial class SystemMonitorWindow : Window
     public void ApplyPosition(double offsetFromRightDip)
     {
         _lastOffset = offsetFromRightDip;
+        if (_dragging) return;
+
         Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double width = ActualWidth > 0 ? ActualWidth : DesiredSize.Width;
         double height = ActualHeight > 0 ? ActualHeight : DesiredSize.Height;
@@ -319,5 +589,10 @@ public partial class SystemMonitorWindow : Window
         Top = taskbarHeight > 8
             ? work.Bottom + Math.Max(0, (taskbarHeight - height) / 2)
             : work.Bottom - height - 4;
+
+        if (_hovering)
+        {
+            PositionGraph();
+        }
     }
 }

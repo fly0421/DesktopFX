@@ -21,6 +21,16 @@ public enum RotationInterval
     Daily = 2,
 }
 
+public enum ScenePreset
+{
+    None = 0,
+    Focus = 1,
+    Night = 2,
+    Party = 3,
+    Rainy = 4,
+    Minimal = 5,
+}
+
 public enum UiTheme
 {
     Dark = 0,
@@ -274,6 +284,9 @@ public sealed class AppSettings
     /// <summary>天气预报开关。</summary>
     public bool WeatherEnabled { get; set; }
 
+    /// <summary>根据实时天气与昼夜自动切换主题。</summary>
+    public bool WeatherThemeEnabled { get; set; }
+
     /// <summary>和风天气 API Key(仅保存在本机配置中)。</summary>
     public string WeatherApiKey { get; set; } = string.Empty;
 
@@ -325,6 +338,9 @@ public sealed class AppSettings
 
     /// <summary>主题轮换开关。</summary>
     public bool ThemeRotationEnabled { get; set; } = false;
+
+    /// <summary>当前套用的场景预设(手动修改设置后回到 None)。</summary>
+    public ScenePreset ScenePreset { get; set; } = ScenePreset.None;
 
     public RotationInterval RotationInterval { get; set; } = RotationInterval.Hourly;
 
@@ -491,6 +507,7 @@ public sealed class AppSettings
         RotationLastUtc = other.RotationLastUtc;
         UiTheme = other.UiTheme;
         TrayIcon = other.TrayIcon;
+        ScenePreset = ScenePreset.None;
         Monitors = other.Monitors
             .Select(m => new MonitorConfig
             {

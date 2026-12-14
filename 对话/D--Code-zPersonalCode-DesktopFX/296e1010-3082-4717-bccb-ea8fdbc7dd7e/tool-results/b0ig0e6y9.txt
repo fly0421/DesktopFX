@@ -1,0 +1,851 @@
+  DesktopFX -> C:\Users\_TKW_\AppData\Local\Temp\dfxdiag\
+Add-Type : 找不到接受实际参数“user32.dll\)] public static extern bool SetCursorPos(int x, int y); }”的位置形式参数。
+所在位置 行:1 字符: 1
++ Add-Type -TypeDefinition "using System; using System.Runtime.InteropS ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Add-Type]，ParameterBindingException
+    + FullyQualifiedErrorId : PositionalParameterNotFound,Microsoft.PowerShell.Commands.AddTypeCommand
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+找不到类型 [C]。
+所在位置 行:1 字符: 220
++ ... rsorPos(int x, int y); }"; for ($i=0; $i -lt 120; $i++) { [C]::SetCur ...
++                                                               ~~~
+    + CategoryInfo          : InvalidOperation: (C:TypeName) []，RuntimeException
+    + FullyQualifiedErrorId : TypeNotFound
+ 
+09:55:05 fps=73.0 interval=13.69ms render avg=13.57ms max=42.26ms frames=294 particles=185 trails=0
+09:55:09 fps=76.2 interval=13.12ms render avg=13.05ms max=20.06ms frames=305 particles=185 trails=0
+09:55:13 fps=67.5 interval=14.82ms render avg=14.61ms max=19.50ms frames=270 particles=185 trails=0

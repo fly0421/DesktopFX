@@ -1,0 +1,3 @@
+- [每次改动后更新 dist](update-dist-after-every-change.md) — 改完代码必须 publish 到 dist,用户运行的是 dist\DesktopFX.exe
+- [countdown 反编译源码](countdown-decompiled-source.md) — 旧程序源码在 Desktop\countdown_src,构建/运行方式与已修 bug
+- [应用显示名](app-display-name.md) — 中文“拾光桌”、英文“Glimmer”;产物 dist\Glimmer.exe,配置目录仍为 %AppData%\DesktopFX

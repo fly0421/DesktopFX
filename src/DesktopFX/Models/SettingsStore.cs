@@ -118,6 +118,7 @@ public static class SettingsStore
         if (s.Fps != 30 && s.Fps != 60 && s.Fps != 120 && s.Fps != 240) s.Fps = 60;
         if (!System.Enum.IsDefined(typeof(TrayIconKind), s.TrayIcon)) s.TrayIcon = TrayIconKind.Snowflake;
         if (!System.Enum.IsDefined(typeof(UiTheme), s.UiTheme)) s.UiTheme = UiTheme.Dark;
+        if (!System.Enum.IsDefined(typeof(ScenePreset), s.ScenePreset)) s.ScenePreset = ScenePreset.None;
 
         s.RotationThemes ??= new System.Collections.Generic.List<ThemeKind>();
         s.RotationThemes = s.RotationThemes

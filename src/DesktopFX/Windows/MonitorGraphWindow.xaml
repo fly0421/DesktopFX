@@ -1,0 +1,35 @@
+<Window x:Class="DesktopFX.Windows.MonitorGraphWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="监控曲线"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="Manual"
+        Topmost="True">
+    <Border x:Name="Card" Background="#E60F1115" CornerRadius="10" Padding="10,7"
+            BorderBrush="#553A4355" BorderThickness="1">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="CpuText" Text="CPU --" FontFamily="Microsoft YaHei UI" FontSize="11"
+                           Foreground="#FF6EA8FE"/>
+                <TextBlock x:Name="MemText" Text="内存 --" FontFamily="Microsoft YaHei UI" FontSize="11"
+                           Foreground="#FF4ADE80" Margin="12,0,0,0"/>
+            </StackPanel>
+            <Canvas Width="168" Height="38" Margin="0,6,0,0" ClipToBounds="True">
+                <Line x:Name="GridTop" X1="0" Y1="0" X2="168" Y2="0" Stroke="#22FFFFFF" StrokeThickness="1"/>
+                <Line x:Name="GridMid" X1="0" Y1="19" X2="168" Y2="19" Stroke="#22FFFFFF" StrokeThickness="1"/>
+                <Line x:Name="GridBottom" X1="0" Y1="38" X2="168" Y2="38" Stroke="#22FFFFFF" StrokeThickness="1"/>
+                <Polyline x:Name="CpuLine" Stroke="#FF6EA8FE" StrokeThickness="1.6"
+                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Polyline x:Name="MemLine" Stroke="#FF4ADE80" StrokeThickness="1.6"
+                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            </Canvas>
+        </StackPanel>
+    </Border>
+</Window>
