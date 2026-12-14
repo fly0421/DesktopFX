@@ -1,18 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace DesktopFX.Services;
 
 /// <summary>
 /// 内置内存清理:
 /// - TrimWorkingSets 不需要管理员权限,清理当前用户能访问的进程工作集;
-/// - DeepClean 在管理员助手进程里执行系统级工作集回收 + 待机列表清理。
+/// - DeepClean 在管理员助手进程里执行工作集回收 + 待机列表清理。
 /// </summary>
 internal static class MemoryCleanup
 {
     private const int SystemMemoryListInformation = 80;
-    private const int MemoryEmptyWorkingSets = 2;
     private const int MemoryPurgeStandbyList = 4;
     private const int MemoryPurgeLowPriorityStandbyList = 5;
 
@@ -22,6 +23,27 @@ internal static class MemoryCleanup
     private const uint TokenAdjustPrivileges = 0x0020;
     private const uint TokenQuery = 0x0008;
     private const uint SePrivilegeEnabled = 0x0002;
+
+    // 桌面渲染、任务栏和关键系统进程不参与工作集回收,避免清理瞬间卡顿。
+    private static readonly HashSet<string> SkipProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Glimmer",
+        "dwm",
+        "explorer",
+        "ShellExperienceHost",
+        "StartMenuExperienceHost",
+        "TextInputHost",
+        "System",
+        "Idle",
+        "Registry",
+        "csrss",
+        "wininit",
+        "winlogon",
+        "services",
+        "lsass",
+        "smss",
+        "fontdrvhost",
+    };
 
     /// <summary>管理员助手入口。</summary>
     public static bool RunHelper() => DeepClean();
@@ -35,11 +57,16 @@ internal static class MemoryCleanup
         try { processes = Process.GetProcesses(); }
         catch { return 0; }
 
+        int self = Environment.ProcessId;
+
         foreach (Process process in processes)
         {
             IntPtr handle = IntPtr.Zero;
             try
             {
+                if (process.Id == self) continue;
+                if (SkipProcessNames.Contains(process.ProcessName)) continue;
+
                 handle = OpenProcess(ProcessSetQuota | ProcessQueryLimitedInformation, false, process.Id);
                 if (handle == IntPtr.Zero) continue;
                 if (EmptyWorkingSet(handle)) trimmed++;
@@ -57,16 +84,29 @@ internal static class MemoryCleanup
         return trimmed;
     }
 
-    /// <summary>系统级深度清理,需要管理员权限。</summary>
+    /// <summary>管理员深度清理,需要管理员权限。</summary>
     public static bool DeepClean()
     {
+        // 助手本身降到普通以下优先级,避免和桌面渲染抢 CPU。
+        try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch { }
+
+        // 让点击后的状态提示先渲染一帧,再做清理。
+        try { Thread.Sleep(200); }
+        catch { }
+
         bool ok = false;
 
         try { ok |= EnablePrivilege("SeProfileSingleProcessPrivilege"); }
         catch { }
 
-        // 先把工作集页移到待机列表,再清空待机列表,释放最明显。
-        try { ok |= EmptyAllWorkingSets(); }
+        // 不再使用系统级 EmptyAllWorkingSets,避免把 Glimmer/DWM/Explorer
+        // 的工作集一起清掉造成掉帧;改为跳过关键进程逐个回收。
+        try
+        {
+            TrimWorkingSets();
+            ok = true;
+        }
         catch { }
 
         try { ok |= PurgeStandby(MemoryPurgeLowPriorityStandbyList); }
@@ -75,16 +115,7 @@ internal static class MemoryCleanup
         try { ok |= PurgeStandby(MemoryPurgeStandbyList); }
         catch { }
 
-        try { TrimWorkingSets(); }
-        catch { }
-
         return ok;
-    }
-
-    private static bool EmptyAllWorkingSets()
-    {
-        int command = MemoryEmptyWorkingSets;
-        return NtSetSystemInformation(SystemMemoryListInformation, ref command, sizeof(int)) == 0;
     }
 
     private static bool PurgeStandby(int command)

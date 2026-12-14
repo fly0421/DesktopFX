@@ -649,13 +649,7 @@ public sealed class EffectHost : IDisposable
 
             _systemMonitorWindow?.ShowCleaning();
 
-            // 基础清理放到后台线程,与管理员助手并行执行。
-            Task trimTask = Task.Run(() =>
-            {
-                try { MemoryCleanup.TrimWorkingSets(); }
-                catch { }
-            });
-
+            bool helperStarted = false;
             try
             {
                 string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Glimmer.exe");
@@ -668,27 +662,32 @@ public sealed class EffectHost : IDisposable
                     WindowStyle = ProcessWindowStyle.Hidden,
                 };
 
-                Process? process = Process.Start(startInfo);
+                // ShellExecute/runas 放到后台线程,避免阻塞 UI 线程造成特效掉帧。
+                Process? process = await Task.Run(() => Process.Start(startInfo));
                 if (process != null)
                 {
+                    helperStarted = true;
                     await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
                 }
             }
             catch (System.ComponentModel.Win32Exception)
             {
-                // UAC 被取消:基础清理仍会继续。
+                // UAC 被取消:回退到基础清理。
             }
             catch (TimeoutException)
             {
-                // 助手超时也不阻塞基础清理和结果展示。
+                // 助手超时不阻塞结果展示。
             }
             catch (Exception ex)
             {
                 Log.Write(ex);
             }
 
-            try { await trimTask.WaitAsync(TimeSpan.FromSeconds(10)); }
-            catch { }
+            if (!helperStarted)
+            {
+                try { await Task.Run(() => MemoryCleanup.TrimWorkingSets()); }
+                catch { }
+            }
 
             // 清理效果会持续几秒,采样一段时间取最低值作为"清理后"。
             var sampler = new SystemMetrics();
