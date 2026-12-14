@@ -387,6 +387,58 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void WallpaperAdaptiveToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.WallpaperAdaptive = WallpaperAdaptiveToggle.IsChecked == true;
+        _host.RefreshWallpaperAdaptation();
+        UpdateWallpaperHint();
+        _host.SaveNow();
+    }
+
+    private void AmbientSoundToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.AmbientSoundEnabled = AmbientSoundToggle.IsChecked == true;
+        AmbientVolumeSlider.IsEnabled = _settings.AmbientSoundEnabled;
+        _host.RefreshAmbientSound();
+        UpdateAmbientSoundStatus();
+        _host.SaveNow();
+    }
+
+    private void AmbientVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.AmbientVolume = (int)Math.Round(AmbientVolumeSlider.Value);
+        AmbientVolumeValue.Text = $"{_settings.AmbientVolume}";
+        _host.RefreshAmbientSound();
+        _host.SaveNow();
+    }
+
+    private void UpdateWallpaperHint()
+    {
+        string status = _host.WallpaperStatus;
+        string text = "根据桌面壁纸明暗自动调整特效浓度与配色:深色壁纸下水墨自动变为浅墨,浅色壁纸上星云、极光、光束等自动加浓。";
+        if (!string.IsNullOrEmpty(status)) text += "\n" + status;
+        WallpaperAdaptiveHint.Text = text;
+    }
+
+    private void LoadAdaptiveAndAmbientUi()
+    {
+        WallpaperAdaptiveToggle.IsChecked = _settings.WallpaperAdaptive;
+        AmbientSoundToggle.IsChecked = _settings.AmbientSoundEnabled;
+        AmbientVolumeSlider.Value = _settings.AmbientVolume;
+        AmbientVolumeValue.Text = $"{_settings.AmbientVolume}";
+        AmbientVolumeSlider.IsEnabled = _settings.AmbientSoundEnabled;
+        UpdateAmbientSoundStatus();
+        UpdateWallpaperHint();
+    }
+
+    private void UpdateAmbientSoundStatus()
+    {
+        AmbientSoundStatus.Text = _host.AmbientSoundStatus;
+    }
+
     private void WeatherThemeToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -1332,6 +1384,7 @@ public partial class SettingsWindow : Window
         SetWeatherSkinUi();
         SetSystemMonitorSkinUi();
         SetScenePresetUi();
+        LoadAdaptiveAndAmbientUi();
 
         Fps30.IsChecked = _settings.Fps == 30;
         Fps60.IsChecked = _settings.Fps == 60;
@@ -1494,6 +1547,7 @@ public partial class SettingsWindow : Window
         SetWeatherSkinUi();
         SetSystemMonitorSkinUi();
         SetScenePresetUi();
+        LoadAdaptiveAndAmbientUi();
 
         ApplyUiTheme();
         BuildThemeChips();

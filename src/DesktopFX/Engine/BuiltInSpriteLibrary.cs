@@ -20,21 +20,127 @@ internal sealed class LightSpriteSet
 internal static class BuiltInSpriteLibrary
 {
     private static List<SpriteData>? _mist;
+    private static List<SpriteData>? _mistBright;
     private static List<SpriteData>? _ink;
+    private static List<SpriteData>? _inkLight;
     private static List<SpriteData>? _nebula;
+    private static List<SpriteData>? _nebulaBright;
     private static List<SpriteData>? _aurora;
+    private static List<SpriteData>? _auroraBright;
     private static List<SpriteData>? _ripples;
+    private static List<SpriteData>? _ripplesBright;
     private static LightSpriteSet? _light;
+    private static LightSpriteSet? _lightBright;
 
-    public static IReadOnlyList<SpriteData> Ink => _ink ??= LoadNumbered("ink", "ink", 5);
+    private const double BrightBoost = 1.35;
 
-    public static IReadOnlyList<SpriteData> Nebula => _nebula ??= LoadNumbered("nebula", "nebula", 4);
+    public static IReadOnlyList<SpriteData> GetMist(bool bright)
+    {
+        List<SpriteData> list = _mist ??= LoadNumbered("mist", "mist", 4);
+        return bright ? (_mistBright ??= BoostList(list, BrightBoost)) : list;
+    }
 
-    public static IReadOnlyList<SpriteData> Aurora => _aurora ??= LoadNumbered("aurora", "aurora", 3);
+    public static IReadOnlyList<SpriteData> GetNebula(bool bright)
+    {
+        List<SpriteData> list = _nebula ??= LoadNumbered("nebula", "nebula", 4);
+        return bright ? (_nebulaBright ??= BoostList(list, BrightBoost)) : list;
+    }
 
-    public static IReadOnlyList<SpriteData> Ripples => _ripples ??= LoadNumbered("ripples", "ripple", 1);
+    public static IReadOnlyList<SpriteData> GetAurora(bool bright)
+    {
+        List<SpriteData> list = _aurora ??= LoadNumbered("aurora", "aurora", 3);
+        return bright ? (_auroraBright ??= BoostList(list, BrightBoost)) : list;
+    }
 
-    public static LightSpriteSet Light => _light ??= LoadLight();
+    public static IReadOnlyList<SpriteData> GetRipples(bool bright)
+    {
+        List<SpriteData> list = _ripples ??= LoadNumbered("ripples", "ripple", 1);
+        return bright ? (_ripplesBright ??= BoostList(list, BrightBoost)) : list;
+    }
+
+    public static IReadOnlyList<SpriteData> GetInk(bool lightBackdrop)
+    {
+        List<SpriteData> dark = _ink ??= LoadNumbered("ink", "ink", 5);
+        if (!lightBackdrop) return dark;
+        if (_inkLight != null) return _inkLight;
+
+        var light = new List<SpriteData>(dark.Count);
+        foreach (SpriteData sprite in dark) light.Add(RecolorLightInk(sprite));
+        _inkLight = light;
+        return light;
+    }
+
+    public static LightSpriteSet GetLight(bool bright)
+    {
+        LightSpriteSet normal = _light ??= LoadLight();
+        if (!bright) return normal;
+        if (_lightBright != null) return _lightBright;
+
+        var beams = new List<SpriteData>(normal.Beams.Count);
+        foreach (SpriteData sprite in normal.Beams) beams.Add(Boost(sprite, BrightBoost));
+        _lightBright = new LightSpriteSet
+        {
+            Glow = normal.Glow != null ? Boost(normal.Glow, BrightBoost) : null,
+            Streak = normal.Streak != null ? Boost(normal.Streak, BrightBoost) : null,
+            Beams = beams,
+        };
+        return _lightBright;
+    }
+
+    private static SpriteData Boost(SpriteData sprite, double factor)
+    {
+        uint[] src = sprite.Pixels;
+        uint[] dst = new uint[src.Length];
+        for (int i = 0; i < src.Length; i++)
+        {
+            uint px = src[i];
+            if (px == 0) continue;
+            uint a = (uint)Math.Min(255.0, Math.Round(((px >> 24) & 0xFF) * factor));
+            uint r = (uint)Math.Min(255.0, Math.Round(((px >> 16) & 0xFF) * factor));
+            uint g = (uint)Math.Min(255.0, Math.Round(((px >> 8) & 0xFF) * factor));
+            uint b = (uint)Math.Min(255.0, Math.Round((px & 0xFF) * factor));
+            dst[i] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+
+        return new SpriteData(sprite.Width, sprite.Height, dst);
+    }
+
+    private static List<SpriteData> BoostList(List<SpriteData> list, double factor)
+    {
+        var result = new List<SpriteData>(list.Count);
+        foreach (SpriteData sprite in list) result.Add(Boost(sprite, factor));
+        return result;
+    }
+
+    /// <summary>深色壁纸下把浓墨重彩的墨色反相为浅墨(白墨),保证水墨主题在深色壁纸上依然清晰。</summary>
+    private static SpriteData RecolorLightInk(SpriteData sprite)
+    {
+        uint[] src = sprite.Pixels;
+        uint[] dst = new uint[src.Length];
+        for (int i = 0; i < src.Length; i++)
+        {
+            uint px = src[i];
+            uint alpha = px >> 24;
+            if (alpha == 0) continue;
+
+            double r = ((px >> 16) & 0xFF) * 255.0 / alpha;
+            double g = ((px >> 8) & 0xFF) * 255.0 / alpha;
+            double b = (px & 0xFF) * 255.0 / alpha;
+            double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+            double density = Math.Clamp((0.34 - lum) / 0.26, 0.0, 1.0);
+
+            double lr = 205.0 + 50.0 * density;
+            double lg = 220.0 + 32.0 * density;
+            double lb = 238.0 + 17.0 * density;
+
+            uint outR = (uint)Math.Min(255.0, alpha * lr / 255.0 + 0.5);
+            uint outG = (uint)Math.Min(255.0, alpha * lg / 255.0 + 0.5);
+            uint outB = (uint)Math.Min(255.0, alpha * lb / 255.0 + 0.5);
+            dst[i] = (alpha << 24) | (outR << 16) | (outG << 8) | outB;
+        }
+
+        return new SpriteData(sprite.Width, sprite.Height, dst);
+    }
 
     private static LightSpriteSet LoadLight()
     {

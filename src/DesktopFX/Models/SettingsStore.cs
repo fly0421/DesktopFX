@@ -119,6 +119,7 @@ public static class SettingsStore
         if (!System.Enum.IsDefined(typeof(TrayIconKind), s.TrayIcon)) s.TrayIcon = TrayIconKind.Snowflake;
         if (!System.Enum.IsDefined(typeof(UiTheme), s.UiTheme)) s.UiTheme = UiTheme.Dark;
         if (!System.Enum.IsDefined(typeof(ScenePreset), s.ScenePreset)) s.ScenePreset = ScenePreset.None;
+        s.AmbientVolume = (int)Clamp(s.AmbientVolume, 0, 100, 45);
 
         s.RotationThemes ??= new System.Collections.Generic.List<ThemeKind>();
         s.RotationThemes = s.RotationThemes

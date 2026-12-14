@@ -20,6 +20,32 @@ public sealed class ParticleEngine
     private double _rippleTimer;
     private double _stormTimer;
     private double _rayDensity = -1;
+    private bool _lightBackdrop;
+    private bool _brightBackdrop;
+
+    /// <summary>深色壁纸(自适应):水墨改用浅墨贴图。</summary>
+    public bool LightBackdrop
+    {
+        get => _lightBackdrop;
+        set
+        {
+            if (_lightBackdrop == value) return;
+            _lightBackdrop = value;
+            _needsFill = true;
+        }
+    }
+
+    /// <summary>浅色壁纸(自适应):内置贴图自动加浓。</summary>
+    public bool BrightBackdrop
+    {
+        get => _brightBackdrop;
+        set
+        {
+            if (_brightBackdrop == value) return;
+            _brightBackdrop = value;
+            _needsFill = true;
+        }
+    }
     private double _nebulaDensity = -1;
     private double _auroraDensity = -1;
 
@@ -261,7 +287,7 @@ public sealed class ParticleEngine
         _particles.Clear();
         _rayDensity = settings.Density;
 
-        LightSpriteSet light = BuiltInSpriteLibrary.Light;
+        LightSpriteSet light = BuiltInSpriteLibrary.GetLight(_brightBackdrop);
         if (light.Beams.Count == 0 && light.Glow == null) return;
 
         double density = Math.Clamp(settings.Density, 10, 400);
@@ -447,7 +473,7 @@ public sealed class ParticleEngine
         _particles.Clear();
         _nebulaDensity = settings.Density;
 
-        IReadOnlyList<SpriteData> clouds = BuiltInSpriteLibrary.Nebula;
+        IReadOnlyList<SpriteData> clouds = BuiltInSpriteLibrary.GetNebula(_brightBackdrop);
         double density = Math.Clamp(settings.Density, 10, 400);
 
         // 星云气团
@@ -569,7 +595,7 @@ public sealed class ParticleEngine
         _particles.Clear();
         _auroraDensity = settings.Density;
 
-        IReadOnlyList<SpriteData> curtains = BuiltInSpriteLibrary.Aurora;
+        IReadOnlyList<SpriteData> curtains = BuiltInSpriteLibrary.GetAurora(_brightBackdrop);
         double density = Math.Clamp(settings.Density, 10, 400);
 
         // 极光帷幕:大幅横向铺展在画面上半部
@@ -727,8 +753,8 @@ public sealed class ParticleEngine
         {
             IReadOnlyList<SpriteData>? builtIn = theme.BuiltInSprites switch
             {
-                BuiltInSpriteSet.Mist => BuiltInSpriteLibrary.Mist,
-                BuiltInSpriteSet.Ink => BuiltInSpriteLibrary.Ink,
+                BuiltInSpriteSet.Mist => BuiltInSpriteLibrary.GetMist(_brightBackdrop),
+                BuiltInSpriteSet.Ink => BuiltInSpriteLibrary.GetInk(_lightBackdrop),
                 _ => null,
             };
             if (builtIn != null && builtIn.Count > 0)
@@ -1089,7 +1115,7 @@ public sealed class ParticleEngine
         double life = Rand(1.5, 2.9);
         uint color = _theme.Colors[_rng.Next(_theme.Colors.Length)];
 
-        IReadOnlyList<SpriteData> sprites = BuiltInSpriteLibrary.Ripples;
+        IReadOnlyList<SpriteData> sprites = BuiltInSpriteLibrary.GetRipples(_brightBackdrop);
         if (sprites.Count > 0)
         {
             // 贴图外圈亮环位于半径的 80%,换算到目标可见半径

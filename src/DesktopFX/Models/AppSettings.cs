@@ -342,6 +342,15 @@ public sealed class AppSettings
     /// <summary>当前套用的场景预设(手动修改设置后回到 None)。</summary>
     public ScenePreset ScenePreset { get; set; } = ScenePreset.None;
 
+    /// <summary>壁纸自适应:根据桌面壁纸明暗调整特效浓度与配色。</summary>
+    public bool WallpaperAdaptive { get; set; } = true;
+
+    /// <summary>环境音联动:随当前主题播放对应的环境音。</summary>
+    public bool AmbientSoundEnabled { get; set; } = false;
+
+    /// <summary>环境音音量 0 - 100。</summary>
+    public int AmbientVolume { get; set; } = 45;
+
     public RotationInterval RotationInterval { get; set; } = RotationInterval.Hourly;
 
     /// <summary>参与轮换的主题列表。</summary>

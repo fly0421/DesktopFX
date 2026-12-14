@@ -36,6 +36,8 @@ public sealed class EffectHost : IDisposable
     private string _monitorSignature = string.Empty;
     private readonly SpriteStore _sprites = new();
     private readonly AudioReactiveService _audio = new();
+    private readonly AmbientSoundService _ambientSound = new();
+    private WallpaperInfo _wallpaperInfo;
     private readonly TrayService _tray;
     private readonly DispatcherTimer _saveTimer;
     private readonly DispatcherTimer _watchTimer;
@@ -129,6 +131,24 @@ public sealed class EffectHost : IDisposable
         ? (_audio.IsAvailable ? "已就绪,正在监听系统声音" : _audio.Status)
         : "未启用";
 
+    /// <summary>当前壁纸检测结果,用于设置页提示。</summary>
+    public string WallpaperStatus
+    {
+        get
+        {
+            if (!_wallpaperInfo.Valid) return string.Empty;
+            string tone = _wallpaperInfo.Luminance < 0.40 ? "深色"
+                : _wallpaperInfo.Luminance > 0.55 ? "浅色" : "中性";
+            return $"当前壁纸:{tone}(亮度 {_wallpaperInfo.Luminance * 100:0}%)";
+        }
+    }
+
+    public string AmbientSoundStatus => _settings.AmbientSoundEnabled ? _ambientSound.Status : "未启用";
+
+    public void RefreshWallpaperAdaptation() => UpdateWallpaperAnalysis(force: true);
+
+    public void RefreshAmbientSound() => UpdateAmbientSound();
+
     public void ReloadSprites()
     {
         _sprites.Reload();
@@ -214,6 +234,7 @@ public sealed class EffectHost : IDisposable
 
     public void Start()
     {
+        UpdateWallpaperAnalysis(force: true);
         BuildWindow();
         ApplyPowerProfile();
         CheckFestival();
@@ -227,7 +248,41 @@ public sealed class EffectHost : IDisposable
         _watchTimer.Start();
         _trimTimer.Start();
         ScheduleWorkingSetTrim(TimeSpan.FromSeconds(10));
+        UpdateAmbientSound();
         _lastTick = Now;
+    }
+
+    private void UpdateWallpaperAnalysis(bool force = false)
+    {
+        _wallpaperInfo = WallpaperAnalyzer.Get(force);
+    }
+
+    private double ComputeWallpaperOpacity(ThemeDefinition theme, WallpaperInfo info)
+    {
+        if (!_settings.WallpaperAdaptive || !info.Valid) return 1.0;
+        double lum = info.Luminance;
+
+        if (theme.BuiltInSprites == BuiltInSpriteSet.Ink)
+        {
+            // 深色壁纸:浅墨 + 稍微加浓;浅色壁纸:维持墨色浓度
+            if (lum < 0.40) return 1.0 + Math.Min(0.25, (0.40 - lum) * 0.8);
+            return lum > 0.78 ? 0.94 : 1.0;
+        }
+
+        // 浅色壁纸:提高不透明度,让星云/极光/光束等更明显
+        if (lum > 0.45) return 1.0 + Math.Min(0.35, (lum - 0.45) * 0.65);
+        // 极深色壁纸:略提一点亮度
+        if (lum < 0.20) return 1.0 + Math.Min(0.10, (0.20 - lum) * 0.5);
+        return 1.0;
+    }
+
+    private void UpdateAmbientSound()
+    {
+        bool enabled = _settings.Enabled && _settings.AmbientSoundEnabled &&
+                       _visible && !_fullscreenPaused && !_nightPaused && !_temporaryPaused;
+        AmbientScene scene = AmbientSoundService.ForTheme(_settings.Theme);
+        _ambientSound.Update(scene, enabled,
+            (float)Math.Clamp(_settings.AmbientVolume / 100.0, 0.0, 1.0));
     }
 
     private HotkeyWindow? CreateHotkeySource()
@@ -502,10 +557,20 @@ public sealed class EffectHost : IDisposable
         int cursorX = point.X;
         int cursorY = point.Y;
 
+        bool wallpaperAdaptive = _settings.WallpaperAdaptive && _wallpaperInfo.Valid;
+        bool darkBackdrop = wallpaperAdaptive && _wallpaperInfo.Luminance < 0.40;
+        bool brightBackdrop = wallpaperAdaptive && _wallpaperInfo.Luminance > 0.50;
+
         for (int i = 0; i < _monitorEffects.Count; i++)
         {
             MonitorEffect effect = _monitorEffects[i];
             if (!effect.Enabled) continue;
+
+            BuiltInSpriteSet spriteSet = effect.Engine.Theme.BuiltInSprites;
+            effect.Engine.LightBackdrop = darkBackdrop && spriteSet == BuiltInSpriteSet.Ink;
+            effect.Engine.BrightBackdrop = brightBackdrop &&
+                                           spriteSet != BuiltInSpriteSet.None &&
+                                           spriteSet != BuiltInSpriteSet.Ink;
 
             bool inside = hasCursor &&
                           cursorX >= effect.Info.Left &&
@@ -572,6 +637,7 @@ public sealed class EffectHost : IDisposable
             MonitorEffect effect = _monitorEffects[i];
             if (!effect.Enabled) continue;
 
+            double wallpaperOpacity = ComputeWallpaperOpacity(effect.Engine.Theme, _wallpaperInfo);
             layers.Add(new EffectLayer(
                 effect.Engine,
                 _settings,
@@ -581,7 +647,7 @@ public sealed class EffectHost : IDisposable
                 tintR,
                 tintG,
                 tintB,
-                opacityMultiplier));
+                opacityMultiplier * wallpaperOpacity));
         }
 
         return layers;
@@ -1376,6 +1442,7 @@ public sealed class EffectHost : IDisposable
         _window?.SetVisible(_visible);
         _tray.SetPaused(!_settings.Enabled || _temporaryPaused);
         _lastTick = Now;
+        UpdateAmbientSound();
     }
 
     private void PollClicks(int cursorX, int cursorY)
@@ -1579,6 +1646,8 @@ public sealed class EffectHost : IDisposable
         CheckThemeRotation();
         ApplyWeatherThemeIfNeeded(force: false);
         UpdateTemporaryPauseState();
+        UpdateWallpaperAnalysis();
+        UpdateAmbientSound();
 
         // 用户可能在系统设置里把显示器切到 120/144Hz,这里定期重新检测,
         // 避免启动时读到 60Hz 后一直按 60 帧封顶。
@@ -1789,6 +1858,7 @@ public sealed class EffectHost : IDisposable
             }
         }
 
+        _ambientSound.Dispose();
         _audio.Dispose();
         _tray.Dispose();
         SettingsStore.Save(_settings);
