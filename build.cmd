@@ -2,12 +2,12 @@
 setlocal
 cd /d "%~dp0"
 
-echo Building DesktopFX (self-contained single file)...
+echo Building Glimmer (self-contained single file)...
 dotnet publish src\DesktopFX\DesktopFX.csproj -c Release -r win-x64 --self-contained true -o dist
 if errorlevel 1 goto fail
 
 echo.
-echo Done: dist\DesktopFX.exe
+echo Done: dist\Glimmer.exe
 pause
 exit /b 0
 

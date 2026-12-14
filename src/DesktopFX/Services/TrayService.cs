@@ -64,7 +64,7 @@ public sealed class TrayService : IDisposable
         _icon = new WinForms.NotifyIcon
         {
             Icon = LoadIcon(_iconKind),
-            Text = "桌面特效",
+            Text = "拾光桌",
             Visible = true,
             ContextMenuStrip = menu,
         };
@@ -86,7 +86,7 @@ public sealed class TrayService : IDisposable
     {
         _performance.Update();
         string state = _paused ? "已暂停" : ThemeCatalog.Get(_currentTheme).Name;
-        string text = $"{state} · {_performance.DescribeCompact()}";
+        string text = $"拾光桌 · {state} · {_performance.DescribeCompact()}";
         if (_fps > 0.5)
         {
             text += $" · {_fps:0} FPS";

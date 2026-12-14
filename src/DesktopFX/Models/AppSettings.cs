@@ -268,6 +268,9 @@ public sealed class AppSettings
     /// <summary>右键点击时生成涟漪。</summary>
     public bool GestureRightRipple { get; set; } = true;
 
+    /// <summary>交换左右键点击特效:开启后左键涟漪、右键炸开。</summary>
+    public bool SwapClickEffects { get; set; }
+
     /// <summary>天气预报开关。</summary>
     public bool WeatherEnabled { get; set; }
 
@@ -478,6 +481,7 @@ public sealed class AppSettings
         GestureDoubleClick = other.GestureDoubleClick;
         GestureDragRibbon = other.GestureDragRibbon;
         GestureRightRipple = other.GestureRightRipple;
+        SwapClickEffects = other.SwapClickEffects;
         AutoStart = other.AutoStart;
         PauseOnFullscreen = other.PauseOnFullscreen;
         ThemeRotationEnabled = other.ThemeRotationEnabled;

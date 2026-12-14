@@ -9,14 +9,14 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>DesktopFX</RootNamespace>
-    <AssemblyName>DesktopFX</AssemblyName>
+    <AssemblyName>Glimmer</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>1.1.0</Version>
     <FileVersion>1.1.0.0</FileVersion>
-    <Product>桌面特效</Product>
-    <AssemblyTitle>桌面特效</AssemblyTitle>
-    <Company>_TKW_</Company>
+    <Product>拾光桌</Product>
+    <AssemblyTitle>拾光桌</AssemblyTitle>
+    <Company>Fly</Company>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

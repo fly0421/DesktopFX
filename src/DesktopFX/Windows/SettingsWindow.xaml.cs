@@ -316,6 +316,7 @@ public partial class SettingsWindow : Window
         GestureDoubleClickToggle.IsChecked = _settings.GestureDoubleClick;
         GestureDragToggle.IsChecked = _settings.GestureDragRibbon;
         GestureRippleToggle.IsChecked = _settings.GestureRightRipple;
+        SwapClickToggle.IsChecked = _settings.SwapClickEffects;
     }
 
     private void FestivalToggle_Changed(object sender, RoutedEventArgs e)
@@ -350,6 +351,13 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         _settings.GestureRightRipple = GestureRippleToggle.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void SwapClickToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.SwapClickEffects = SwapClickToggle.IsChecked == true;
         _host.ApplySettings();
     }
 
@@ -1806,7 +1814,7 @@ public partial class SettingsWindow : Window
 
         if (added == 0)
         {
-            MessageBox.Show(this, "没有添加任何图片(仅支持 PNG)。", "桌面特效",
+            MessageBox.Show(this, "没有添加任何图片(仅支持 PNG)。", "拾光桌",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
@@ -1830,7 +1838,7 @@ public partial class SettingsWindow : Window
     private void ClearParticles_Click(object sender, RoutedEventArgs e)
     {
         MessageBoxResult result = MessageBox.Show(this,
-            "确定清空所有自定义粒子图片吗?此操作不可恢复。", "桌面特效",
+            "确定清空所有自定义粒子图片吗?此操作不可恢复。", "拾光桌",
             MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (result != MessageBoxResult.Yes) return;
 
@@ -1845,7 +1853,7 @@ public partial class SettingsWindow : Window
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "导出主题包",
-            Filter = "DesktopFX 主题包|*.dfxpack",
+            Filter = "拾光桌 主题包|*.dfxpack",
             FileName = "desktopfx-theme.dfxpack",
         };
 
@@ -1854,12 +1862,12 @@ public partial class SettingsWindow : Window
         try
         {
             ThemePackService.Export(dialog.FileName, _settings);
-            MessageBox.Show(this, "主题包已导出。", "桌面特效",
+            MessageBox.Show(this, "主题包已导出。", "拾光桌",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "导出失败:" + ex.Message, "桌面特效",
+            MessageBox.Show(this, "导出失败:" + ex.Message, "拾光桌",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1869,14 +1877,14 @@ public partial class SettingsWindow : Window
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "导入主题包",
-            Filter = "DesktopFX 主题包|*.dfxpack;*.zip",
+            Filter = "拾光桌 主题包|*.dfxpack;*.zip",
         };
 
         if (dialog.ShowDialog(this) != true) return;
 
         if (!ThemePackService.Import(dialog.FileName, _host.Sprites, out AppSettings? imported, out string error))
         {
-            MessageBox.Show(this, "导入失败:" + error, "桌面特效",
+            MessageBox.Show(this, "导入失败:" + error, "拾光桌",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -1890,7 +1898,7 @@ public partial class SettingsWindow : Window
         UpdateSpriteCount();
         RefreshFromSettings();
 
-        MessageBox.Show(this, "主题包已导入。", "桌面特效",
+        MessageBox.Show(this, "主题包已导入。", "拾光桌",
             MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -1991,7 +1999,7 @@ public partial class SettingsWindow : Window
         if (!AutostartService.SetEnabled(enabled))
         {
             MessageBox.Show(this, "写入开机启动项失败,请检查权限或杀毒软件设置。",
-                "桌面特效", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "拾光桌", MessageBoxButton.OK, MessageBoxImage.Warning);
 
             _loading = true;
             AutoStartToggle.IsChecked = !enabled;
@@ -2058,7 +2066,7 @@ public partial class SettingsWindow : Window
     private void ResetDefaults_Click(object sender, RoutedEventArgs e)
     {
         MessageBoxResult result = MessageBox.Show(this,
-            "确定恢复所有设置为默认值吗?自定义粒子图片不会被删除。", "桌面特效",
+            "确定恢复所有设置为默认值吗?自定义粒子图片不会被删除。", "拾光桌",
             MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (result != MessageBoxResult.Yes) return;
 

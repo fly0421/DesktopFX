@@ -18,26 +18,37 @@ public partial class SystemMonitorWindow : Window
     private NativeMethods.WinEventProc? _foregroundHook;
     private IntPtr _foregroundHookHandle;
     private readonly DispatcherTimer _topmostTimer;
+    private readonly DispatcherTimer _resultTimer;
     private SystemMonitorSkin _skin = (SystemMonitorSkin)(-1);
     private double _scale = 1.0;
+    private double _lastOffset = 240;
+
+    /// <summary>点击监控小条时触发(用于执行内存清理)。</summary>
+    public event Action? CleanupRequested;
 
     public SystemMonitorWindow()
     {
         InitializeComponent();
         SourceInitialized += OnSourceInitialized;
 
+        Pill.MouseLeftButtonUp += (_, _) => CleanupRequested?.Invoke();
+
         // 任务栏激活后会把自身提到置顶窗口的上方。定时轻量地重新置顶,
         // 保证小条在任务栏区域的任何点击后都能立刻回到最上层。
         _topmostTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _topmostTimer.Tick += (_, _) => EnsureTopmost();
+
+        // 清理结果展示几秒后自动恢复 CPU/内存显示。
+        _resultTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _resultTimer.Tick += (_, _) => RestoreNormal();
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         _hwnd = new WindowInteropHelper(this).Handle;
         int exStyle = NativeMethods.GetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE);
-        exStyle |= NativeMethods.WS_EX_TRANSPARENT
-                   | NativeMethods.WS_EX_TOOLWINDOW
+        // 需要接收点击来执行内存清理,因此不再设置 WS_EX_TRANSPARENT。
+        exStyle |= NativeMethods.WS_EX_TOOLWINDOW
                    | NativeMethods.WS_EX_NOACTIVATE;
         NativeMethods.SetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE, exStyle);
 
@@ -93,7 +104,7 @@ public partial class SystemMonitorWindow : Window
         // 固定两位显示:5% 显示为 05%,10% 显示为 10%,宽度不会跳动。
         CpuText.Text = $"{Math.Clamp(cpuPercent, 0.0, 100.0):00}%";
         MemText.Text = $"{Math.Clamp(memoryPercent, 0.0, 100.0):00}%";
-        ToolTip = $"CPU {Math.Clamp(cpuPercent, 0.0, 100.0):0}% · 内存 {usedGb:0.0} / {totalGb:0.0} GB";
+        ToolTip = $"CPU {Math.Clamp(cpuPercent, 0.0, 100.0):0}% · 内存 {usedGb:0.0} / {totalGb:0.0} GB · 点击清理内存";
     }
 
     /// <summary>整体缩放监控小条 0.6-2.0 倍。</summary>
@@ -190,9 +201,9 @@ public partial class SystemMonitorWindow : Window
                 break;
 
             case SystemMonitorSkin.Transparent:
-                // 完全透明:只保留文字,直接浮在任务栏上。
-                background = "#00000000";
-                border = "#00000000";
+                // 视觉上透明,但保留 alpha=1 的底色,让整个小条区域都能接收点击。
+                background = "#01000000";
+                border = "#01000000";
                 label = "#FFE5E7EB";
                 cpu = "#FF60A5FA";
                 memory = "#FF34D399";
@@ -214,6 +225,11 @@ public partial class SystemMonitorWindow : Window
         CpuText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(cpu));
         MemText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(memory));
 
+        ResultCaption.Foreground = CpuLabel.Foreground;
+        ResultComparison.Foreground = CpuText.Foreground;
+        ResultImprove.Foreground = MemText.Foreground;
+        ResultFreed.Foreground = CpuLabel.Foreground;
+
         Pill.Effect = glow.HasValue
             ? new DropShadowEffect
             {
@@ -225,8 +241,71 @@ public partial class SystemMonitorWindow : Window
             : null;
     }
 
+    /// <summary>点击后立即在任务栏小条内显示清理状态。</summary>
+    public void ShowCleaning()
+    {
+        _resultTimer.Stop();
+        NormalPanel.Visibility = Visibility.Collapsed;
+        ResultPanel.Visibility = Visibility.Visible;
+        ResultCaption.Text = "正在清理内存…";
+        ResultComparison.Text = string.Empty;
+        ResultComparison.Visibility = Visibility.Collapsed;
+        ResultImprove.Text = string.Empty;
+        ResultImprove.Visibility = Visibility.Collapsed;
+        ResultFreed.Text = string.Empty;
+        ResultFreed.Visibility = Visibility.Collapsed;
+
+        UpdateLayout();
+        ApplyPosition(_lastOffset);
+    }
+
+    /// <summary>显示清理前后对比,几秒后自动恢复。</summary>
+    public void ShowCleanupResult(double beforePercent, double afterPercent, double improvePercent, double freedGb)
+    {
+        _resultTimer.Stop();
+        NormalPanel.Visibility = Visibility.Collapsed;
+        ResultPanel.Visibility = Visibility.Visible;
+
+        ResultCaption.Text = "内存";
+        ResultComparison.Text = $"{beforePercent:0.#}%→{afterPercent:0.#}%";
+        ResultComparison.Visibility = Visibility.Visible;
+
+        ResultImprove.Text = improvePercent >= 0.1
+            ? $"优化 {improvePercent:0.#}%"
+            : "已清理";
+        ResultImprove.Visibility = Visibility.Visible;
+
+        if (freedGb >= 0.05)
+        {
+            ResultFreed.Text = $"释放 {freedGb:0.0}G";
+            ResultFreed.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ResultFreed.Visibility = Visibility.Collapsed;
+        }
+
+        UpdateLayout();
+        ApplyPosition(_lastOffset);
+        _resultTimer.Start();
+    }
+
+    /// <summary>清理流程异常时恢复普通显示。</summary>
+    public void CancelCleanup() => RestoreNormal();
+
+    private void RestoreNormal()
+    {
+        _resultTimer.Stop();
+        ResultPanel.Visibility = Visibility.Collapsed;
+        NormalPanel.Visibility = Visibility.Visible;
+
+        UpdateLayout();
+        ApplyPosition(_lastOffset);
+    }
+
     public void ApplyPosition(double offsetFromRightDip)
     {
+        _lastOffset = offsetFromRightDip;
         Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double width = ActualWidth > 0 ? ActualWidth : DesiredSize.Width;
         double height = ActualHeight > 0 ? ActualHeight : DesiredSize.Height;

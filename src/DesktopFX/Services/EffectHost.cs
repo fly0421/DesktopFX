@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -296,7 +297,7 @@ public sealed class EffectHost : IDisposable
                 _window = null;
             }
 
-            _tray.ShowBalloon("桌面特效", "桌面层初始化失败,已临时切换到覆盖层。");
+            _tray.ShowBalloon("拾光桌", "桌面层初始化失败,已临时切换到覆盖层。");
             UpdateVisibility();
             return;
         }
@@ -317,7 +318,7 @@ public sealed class EffectHost : IDisposable
                     TryClose(layer);
                     _fallbackOverlay = true;
                     _window = CreateOverlayWindow();
-                    _tray.ShowBalloon("桌面特效", "挂载桌面层失败,已临时切换到覆盖模式。");
+                    _tray.ShowBalloon("拾光桌", "挂载桌面层失败,已临时切换到覆盖模式。");
                 }
             }
             else
@@ -626,6 +627,101 @@ public sealed class EffectHost : IDisposable
     /// <summary>重新检测刷新率并应用帧率上限。</summary>
     public void RefreshFrameRate() => ApplyPowerProfile();
 
+    private bool _cleanupRunning;
+
+    /// <summary>
+    /// 点击任务栏监控小条时执行内存清理。
+    /// 先做一次无需管理员权限的工作集回收,再启动管理员助手做系统级深度清理;
+    /// 清理完成后在任务栏小条内显示前后对比,不再弹托盘通知。
+    /// </summary>
+    private async void RequestMemoryCleanup()
+    {
+        if (_cleanupRunning) return;
+        _cleanupRunning = true;
+
+        try
+        {
+            var before = new SystemMetrics();
+            before.Refresh();
+            double beforePercent = before.MemoryPercent;
+            double beforeUsed = before.UsedGb;
+            double totalGb = before.TotalGb;
+
+            _systemMonitorWindow?.ShowCleaning();
+
+            // 基础清理放到后台线程,与管理员助手并行执行。
+            Task trimTask = Task.Run(() =>
+            {
+                try { MemoryCleanup.TrimWorkingSets(); }
+                catch { }
+            });
+
+            try
+            {
+                string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Glimmer.exe");
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = exe,
+                    Arguments = "--memclean-helper",
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                };
+
+                Process? process = Process.Start(startInfo);
+                if (process != null)
+                {
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+                }
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // UAC 被取消:基础清理仍会继续。
+            }
+            catch (TimeoutException)
+            {
+                // 助手超时也不阻塞基础清理和结果展示。
+            }
+            catch (Exception ex)
+            {
+                Log.Write(ex);
+            }
+
+            try { await trimTask.WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch { }
+
+            // 清理效果会持续几秒,采样一段时间取最低值作为"清理后"。
+            var sampler = new SystemMetrics();
+            double bestUsed = double.MaxValue;
+            for (int i = 0; i < 20; i++)
+            {
+                await Task.Delay(350);
+                sampler.Refresh();
+                if (sampler.TotalGb > 0 && sampler.UsedGb < bestUsed)
+                {
+                    bestUsed = sampler.UsedGb;
+                    totalGb = sampler.TotalGb;
+                }
+            }
+
+            if (bestUsed == double.MaxValue) bestUsed = beforeUsed;
+            double afterPercent = totalGb > 0 ? bestUsed / totalGb * 100.0 : beforePercent;
+            double freed = Math.Max(0, beforeUsed - bestUsed);
+            double improve = beforeUsed > 0.01 ? freed / beforeUsed * 100.0 : 0;
+
+            _systemMonitorWindow?.ShowCleanupResult(beforePercent, afterPercent, improve, freed);
+        }
+        catch (Exception ex)
+        {
+            Log.Write(ex);
+            _systemMonitorWindow?.CancelCleanup();
+        }
+        finally
+        {
+            _cleanupRunning = false;
+        }
+    }
+
     private void UpdateSystemMonitor()
     {
         _tray.SetFps(ActualFps);
@@ -641,6 +737,8 @@ public sealed class EffectHost : IDisposable
         if (_systemMonitorWindow == null)
         {
             _systemMonitorWindow = new SystemMonitorWindow();
+            _systemMonitorWindow.CleanupRequested += () =>
+                _dispatcher.BeginInvoke(new Action(RequestMemoryCleanup));
         }
 
         _systemMonitorWindow.ApplySkin(_settings.SystemMonitorSkin);
@@ -1087,7 +1185,15 @@ public sealed class EffectHost : IDisposable
         bool left = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) != 0;
         bool right = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_RBUTTON) & 0x8000) != 0;
 
-        if (left && !_leftDown)
+        bool leftPressed = left && !_leftDown;
+        bool rightPressed = right && !_rightDown;
+
+        // 默认左键炸开、右键涟漪;开启"交换左右键特效"后对调。
+        bool burstPressed = _settings.SwapClickEffects ? rightPressed : leftPressed;
+        bool ripplePressed = _settings.SwapClickEffects ? leftPressed : rightPressed;
+
+        // “点击特效”是总开关:关闭后炸开、双击烟花、右键涟漪都不应再触发。
+        if (burstPressed && _settings.ClickEffects)
         {
             double now = Now;
             bool isDouble = now - _lastLeftClickTime <= 0.35 &&
@@ -1102,19 +1208,19 @@ public sealed class EffectHost : IDisposable
             {
                 SpawnGestureAtCursor(cursorX, cursorY, firework: true);
             }
-            else if (_settings.ClickEffects)
+            else
             {
                 SpawnClickAtCursor(cursorX, cursorY, 1.0);
             }
         }
 
-        if (right && !_rightDown)
+        if (ripplePressed && _settings.ClickEffects)
         {
             if (_settings.GestureRightRipple)
             {
                 SpawnGestureAtCursor(cursorX, cursorY, firework: false);
             }
-            else if (_settings.ClickEffects)
+            else
             {
                 SpawnClickAtCursor(cursorX, cursorY, 1.4);
             }
@@ -1123,6 +1229,7 @@ public sealed class EffectHost : IDisposable
         _leftDown = left;
         _rightDown = right;
 
+        // 拖拽光带仍然跟随物理左键,不受交换开关影响。
         for (int i = 0; i < _monitorEffects.Count; i++)
         {
             MonitorEffect effect = _monitorEffects[i];
