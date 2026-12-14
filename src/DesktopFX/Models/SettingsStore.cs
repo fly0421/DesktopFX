@@ -104,6 +104,11 @@ public static class SettingsStore
         {
             s.WeatherDesktopSkin = WeatherSkin.Dark;
         }
+        s.SystemMonitorOffsetX = Clamp(s.SystemMonitorOffsetX, 0, 1200, 240);
+        if (!System.Enum.IsDefined(typeof(SystemMonitorSkin), s.SystemMonitorSkin))
+        {
+            s.SystemMonitorSkin = SystemMonitorSkin.Dark;
+        }
         s.WindowWidth = Clamp(s.WindowWidth, 720, 10000, 880);
         s.WindowHeight = Clamp(s.WindowHeight, 560, 10000, 600);
         s.NightStart = NormalizeTime(s.NightStart, "23:00");

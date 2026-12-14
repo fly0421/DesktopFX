@@ -41,9 +41,12 @@ public sealed class EffectHost : IDisposable
     private readonly DispatcherTimer _frameTimer;
     private readonly DispatcherTimer _trimTimer;
     private readonly DispatcherTimer _weatherRefreshTimer;
+    private readonly DispatcherTimer _systemMonitorTimer;
     private readonly HotkeyWindow? _hotkeySource;
     private WeatherWindow? _weatherWindow;
     private WeatherReport? _weatherReport;
+    private readonly SystemMetrics _systemMetrics = new();
+    private SystemMonitorWindow? _systemMonitorWindow;
     private uint _frameTimerId;
     private int _framePeriodMs;
     private NativeMethods.MultimediaTimerCallback? _frameTimerCallback;
@@ -183,6 +186,9 @@ public sealed class EffectHost : IDisposable
         _weatherRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
         _weatherRefreshTimer.Tick += (_, _) => _ = RefreshWeatherSilentlyAsync();
 
+        _systemMonitorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _systemMonitorTimer.Tick += (_, _) => UpdateSystemMonitor();
+
         _frameTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(1000.0 / Math.Clamp(_settings.Fps, 15, 240)),
@@ -211,6 +217,8 @@ public sealed class EffectHost : IDisposable
         _weatherRefreshTimer.Start();
         if (_settings.WeatherEnabled) _ = RefreshWeatherSilentlyAsync();
         UpdateWeatherWindow();
+        _systemMonitorTimer.Start();
+        UpdateSystemMonitor();
         _watchTimer.Start();
         _trimTimer.Start();
         ScheduleWorkingSetTrim(TimeSpan.FromSeconds(10));
@@ -611,6 +619,41 @@ public sealed class EffectHost : IDisposable
 
     /// <summary>重新应用桌面天气浮窗的开关与位置。</summary>
     public void RefreshWeatherWindow() => UpdateWeatherWindow();
+
+    /// <summary>立即刷新任务栏系统监控的显示与位置。</summary>
+    public void RefreshSystemMonitor() => UpdateSystemMonitor();
+
+    private void UpdateSystemMonitor()
+    {
+        if (!_settings.SystemMonitorEnabled)
+        {
+            _systemMonitorWindow?.Hide();
+            return;
+        }
+
+        _systemMetrics.Refresh();
+
+        if (_systemMonitorWindow == null)
+        {
+            _systemMonitorWindow = new SystemMonitorWindow();
+        }
+
+        _systemMonitorWindow.ApplySkin(_settings.SystemMonitorSkin);
+        _systemMonitorWindow.SetValues(
+            _systemMetrics.CpuPercent,
+            _systemMetrics.MemoryPercent,
+            _systemMetrics.UsedGb,
+            _systemMetrics.TotalGb);
+
+        _systemMonitorWindow.ApplyPosition(_settings.SystemMonitorOffsetX);
+
+        if (!_systemMonitorWindow.IsVisible)
+        {
+            _systemMonitorWindow.Show();
+        }
+
+        _systemMonitorWindow.EnsureTopmost();
+    }
 
     private void UpdateWeatherWindow()
     {
@@ -1335,10 +1378,14 @@ public sealed class EffectHost : IDisposable
         _saveTimer.Stop();
         _trimTimer.Stop();
         _weatherRefreshTimer.Stop();
+        _systemMonitorTimer.Stop();
         SetHighResolutionTimer(false);
 
         _weatherWindow?.Close();
         _weatherWindow = null;
+
+        _systemMonitorWindow?.Close();
+        _systemMonitorWindow = null;
 
         if (_hotkeySource != null)
         {

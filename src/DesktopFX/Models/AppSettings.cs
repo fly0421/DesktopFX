@@ -51,6 +51,20 @@ public enum WeatherSkin
     Starry = 9,
 }
 
+public enum SystemMonitorSkin
+{
+    Dark = 0,
+    Light = 1,
+    Neon = 2,
+    Sakura = 3,
+    Ocean = 4,
+    Forest = 5,
+    Sunset = 6,
+    Cyber = 7,
+    Glass = 8,
+    Transparent = 9,
+}
+
 public enum TrayIconKind
 {
     Snowflake = 0,
@@ -283,6 +297,15 @@ public sealed class AppSettings
 
     /// <summary>天气浮窗皮肤。</summary>
     public WeatherSkin WeatherDesktopSkin { get; set; } = WeatherSkin.Dark;
+
+    /// <summary>在任务栏显示系统 CPU/内存监控。</summary>
+    public bool SystemMonitorEnabled { get; set; }
+
+    /// <summary>系统监控距屏幕右侧的距离(DIP)。</summary>
+    public double SystemMonitorOffsetX { get; set; } = 240;
+
+    /// <summary>任务栏系统监控的皮肤。</summary>
+    public SystemMonitorSkin SystemMonitorSkin { get; set; } = SystemMonitorSkin.Dark;
 
     public bool AutoStart { get; set; } = false;
 

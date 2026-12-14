@@ -454,6 +454,42 @@ public partial class SettingsWindow : Window
         _host.RefreshWeatherWindow();
     }
 
+    private void SetSystemMonitorSkinUi()
+    {
+        MonitorSkinDark.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Dark;
+        MonitorSkinLight.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Light;
+        MonitorSkinNeon.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Neon;
+        MonitorSkinSakura.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Sakura;
+        MonitorSkinOcean.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Ocean;
+        MonitorSkinForest.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Forest;
+        MonitorSkinSunset.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Sunset;
+        MonitorSkinCyber.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Cyber;
+        MonitorSkinGlass.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Glass;
+        MonitorSkinTransparent.IsChecked = _settings.SystemMonitorSkin == SystemMonitorSkin.Transparent;
+    }
+
+    private void SystemMonitorSkin_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+
+        _settings.SystemMonitorSkin = sender switch
+        {
+            _ when sender == MonitorSkinLight => SystemMonitorSkin.Light,
+            _ when sender == MonitorSkinNeon => SystemMonitorSkin.Neon,
+            _ when sender == MonitorSkinSakura => SystemMonitorSkin.Sakura,
+            _ when sender == MonitorSkinOcean => SystemMonitorSkin.Ocean,
+            _ when sender == MonitorSkinForest => SystemMonitorSkin.Forest,
+            _ when sender == MonitorSkinSunset => SystemMonitorSkin.Sunset,
+            _ when sender == MonitorSkinCyber => SystemMonitorSkin.Cyber,
+            _ when sender == MonitorSkinGlass => SystemMonitorSkin.Glass,
+            _ when sender == MonitorSkinTransparent => SystemMonitorSkin.Transparent,
+            _ => SystemMonitorSkin.Dark,
+        };
+
+        _host.SaveNow();
+        _host.RefreshSystemMonitor();
+    }
+
     private void WeatherKeyBox_LostFocus(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -1207,6 +1243,9 @@ public partial class SettingsWindow : Window
             : "勾选后随 Windows 启动";
 
         PauseFsToggle.IsChecked = _settings.PauseOnFullscreen;
+        SystemMonitorToggle.IsChecked = _settings.SystemMonitorEnabled;
+        SystemMonitorOffsetSlider.Value = Math.Round(_settings.SystemMonitorOffsetX);
+        SystemMonitorOffsetValue.Text = $"{_settings.SystemMonitorOffsetX:0}";
 
         WeatherToggle.IsChecked = _settings.WeatherEnabled;
         WeatherKeyBox.Password = _settings.WeatherApiKey;
@@ -1217,6 +1256,7 @@ public partial class SettingsWindow : Window
         WeatherPosYSlider.Value = Math.Round(_settings.WeatherDesktopY * 100);
         WeatherOpacitySlider.Value = Math.Round(_settings.WeatherDesktopOpacity * 100);
         SetWeatherSkinUi();
+        SetSystemMonitorSkinUi();
 
         Fps30.IsChecked = _settings.Fps == 30;
         Fps60.IsChecked = _settings.Fps == 60;
@@ -1281,6 +1321,7 @@ public partial class SettingsWindow : Window
         WeatherPosXValue.Text = $"{_settings.WeatherDesktopX * 100:0}%";
         WeatherPosYValue.Text = $"{_settings.WeatherDesktopY * 100:0}%";
         WeatherOpacityValue.Text = $"{_settings.WeatherDesktopOpacity * 100:0}%";
+        SystemMonitorOffsetValue.Text = $"{_settings.SystemMonitorOffsetX:0}";
     }
 
     public void RefreshFromSettings()
@@ -1363,6 +1404,7 @@ public partial class SettingsWindow : Window
         WeatherPosYSlider.Value = Math.Round(_settings.WeatherDesktopY * 100);
         WeatherOpacitySlider.Value = Math.Round(_settings.WeatherDesktopOpacity * 100);
         SetWeatherSkinUi();
+        SetSystemMonitorSkinUi();
 
         ApplyUiTheme();
         BuildThemeChips();
@@ -1942,6 +1984,23 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         _settings.PauseOnFullscreen = PauseFsToggle.IsChecked == true;
         _host.ApplySettings();
+    }
+
+    private void SystemMonitorToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.SystemMonitorEnabled = SystemMonitorToggle.IsChecked == true;
+        _host.SaveNow();
+        _host.RefreshSystemMonitor();
+    }
+
+    private void SystemMonitorOffsetSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.SystemMonitorOffsetX = Math.Round(SystemMonitorOffsetSlider.Value);
+        SystemMonitorOffsetValue.Text = $"{_settings.SystemMonitorOffsetX:0}";
+        _host.SaveNow();
+        _host.RefreshSystemMonitor();
     }
 
     private void OpenConfigFolder_Click(object sender, RoutedEventArgs e)
