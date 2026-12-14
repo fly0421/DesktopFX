@@ -19,6 +19,9 @@ public sealed class ParticleEngine
     private double _fireworkTimer;
     private double _rippleTimer;
     private double _stormTimer;
+    private double _rayDensity = -1;
+    private double _nebulaDensity = -1;
+    private double _auroraDensity = -1;
 
     private ThemeDefinition _theme = ThemeCatalog.Get(ThemeKind.Snow);
     private double _time;
@@ -89,6 +92,36 @@ public sealed class ParticleEngine
             {
                 _needsFill = false;
                 UpdateRipples(dt, settings, width, height);
+            }
+            else if (_theme.RayField)
+            {
+                if (_needsFill)
+                {
+                    FillRayField(settings, width, height);
+                    _needsFill = false;
+                }
+
+                UpdateRayField(dt, settings, width, height);
+            }
+            else if (_theme.NebulaField)
+            {
+                if (_needsFill)
+                {
+                    FillNebulaField(settings, width, height);
+                    _needsFill = false;
+                }
+
+                UpdateNebulaField(dt, settings, width, height);
+            }
+            else if (_theme.AuroraField)
+            {
+                if (_needsFill)
+                {
+                    FillAuroraField(settings, width, height);
+                    _needsFill = false;
+                }
+
+                UpdateAuroraField(dt, settings, width, height);
             }
             else
             {
@@ -223,6 +256,432 @@ public sealed class ParticleEngine
         });
     }
 
+    private void FillRayField(AppSettings settings, double width, double height)
+    {
+        _particles.Clear();
+        _rayDensity = settings.Density;
+
+        LightSpriteSet light = BuiltInSpriteLibrary.Light;
+        if (light.Beams.Count == 0 && light.Glow == null) return;
+
+        double density = Math.Clamp(settings.Density, 10, 400);
+        int beamCount = Math.Clamp((int)Math.Round(density * 0.055), 3, 16);
+
+        // 天光倾泻:光源在画面上方外侧,大面积暖光从顶部倾泻下来,光束呈扇形铺满桌面
+        double sourceX = width * 0.50;
+        double sourceY = -height * 0.05;
+
+        if (light.Glow != null)
+        {
+            AddRayGlow(light.Glow, sourceX, sourceY, 500, 0.20, 2.4, 0.14);
+            AddRayGlow(light.Glow, sourceX, sourceY, 250, 0.55, 0.9, 0.30);
+            AddRayGlow(light.Glow, sourceX, sourceY, 120, 0.52, 0.0, 0.40);
+        }
+
+        if (light.Beams.Count > 0)
+        {
+            double minAngle = 30.0 * Math.PI / 180.0;
+            double maxAngle = 150.0 * Math.PI / 180.0;
+            for (int i = 0; i < beamCount; i++)
+            {
+                double f = beamCount <= 1 ? 0.5 : (i + Rand(-0.26, 0.26)) / (beamCount - 1);
+                f = Math.Clamp(f, 0.0, 1.0);
+                double angle = minAngle + (maxAngle - minAngle) * f;
+                bool narrow = i % 3 == 1;
+
+                SpriteData sprite;
+                double size;
+                double alpha;
+                if (narrow && light.Streak != null)
+                {
+                    sprite = light.Streak;
+                    size = Rand(360, 600);
+                    alpha = Rand(0.44, 0.64);
+                }
+                else
+                {
+                    sprite = light.Beams[_rng.Next(light.Beams.Count)];
+                    size = Rand(380, 660);
+                    alpha = Rand(0.28, 0.46);
+                }
+
+                AddRayBeam(sprite, sourceX + Rand(-4, 4), sourceY + Rand(-4, 4), size, alpha,
+                    angle, 0.005, 0.014, 0.11, 0.28);
+            }
+        }
+
+        // 光束里缓缓漂浮、闪烁的微尘
+        double dustMinAngle = 40.0 * Math.PI / 180.0;
+        double dustMaxAngle = 140.0 * Math.PI / 180.0;
+        int dustCount = Math.Clamp((int)Math.Round(density * 0.22), 6, 70);
+        uint[] dustColors = { 0xFFFFF8E6, 0xFFFFEFC8, 0xFFFFFFFF, 0xFFFFE3B0 };
+        for (int i = 0; i < dustCount; i++)
+        {
+            _particles.Add(new Particle
+            {
+                X = Rand(0, width),
+                Y = Rand(0, height),
+                Size = Rand(1.8, 4.0),
+                Color = dustColors[_rng.Next(dustColors.Length)],
+                Shape = ShapeKind.Glow,
+                BaseSpeed = Rand(4, 13),
+                BaseRotation = Rand(dustMinAngle, dustMaxAngle),
+                WobbleAmp = Rand(2, 6),
+                Phase = Rand(0, Math.PI * 2),
+                PhaseSpeed = Rand(0.4, 1.4),
+                Rotation = 0,
+                RotationSpeed = 0,
+                BaseAlpha = Rand(0.30, 0.75),
+                Alpha = 1,
+                Life = double.PositiveInfinity,
+                MaxLife = double.PositiveInfinity,
+            });
+        }
+    }
+
+    private void AddRayBeam(SpriteData sprite, double x, double y, double size, double alpha,
+        double angle, double swayMin, double swayMax, double freqMin, double freqMax)
+    {
+        double baseRot = angle - Math.PI / 2.0;
+        _particles.Add(new Particle
+        {
+            X = x,
+            Y = y,
+            Size = size,
+            Color = 0xFFFFF2D2,
+            Shape = ShapeKind.SpriteSoft,
+            Sprite = sprite,
+            BaseSpeed = 0,
+            BaseRotation = baseRot,
+            Rotation = baseRot,
+            RotationSpeed = 0,
+            WobbleAmp = Rand(swayMin, swayMax),
+            Phase = Rand(0, Math.PI * 2),
+            PhaseSpeed = Rand(freqMin, freqMax),
+            BaseAlpha = alpha,
+            Alpha = alpha,
+            PivotX = 0.5,
+            PivotY = 0.0,
+            Life = double.PositiveInfinity,
+            MaxLife = double.PositiveInfinity,
+        });
+    }
+
+    private void AddRayGlow(SpriteData sprite, double x, double y, double size,
+        double alpha, double phase, double phaseSpeed)
+    {
+        _particles.Add(new Particle
+        {
+            X = x,
+            Y = y,
+            Size = size,
+            Color = 0xFFFFF3D6,
+            Shape = ShapeKind.SpriteSoft,
+            Sprite = sprite,
+            BaseSpeed = 0,
+            Phase = phase,
+            PhaseSpeed = phaseSpeed,
+            Rotation = 0,
+            RotationSpeed = 0,
+            BaseAlpha = alpha,
+            Alpha = alpha,
+            PivotX = 0.5,
+            PivotY = 0.5,
+            Life = double.PositiveInfinity,
+            MaxLife = double.PositiveInfinity,
+        });
+    }
+
+    private void UpdateRayField(double dt, AppSettings settings, double width, double height)
+    {
+        if (Math.Abs(settings.Density - _rayDensity) > 0.5)
+        {
+            FillRayField(settings, width, height);
+            return;
+        }
+
+        double speedMul = Math.Clamp(settings.Speed, 0.05, 5.0);
+        const double margin = 24;
+
+        for (int i = _particles.Count - 1; i >= 0; i--)
+        {
+            Particle p = _particles[i];
+
+            if (p.Shape == ShapeKind.Glow)
+            {
+                // 微尘:沿光线方向缓慢漂浮 + 横向轻摆 + 闪烁
+                double drift = p.BaseSpeed * speedMul;
+                double sway = Math.Sin(_time * p.PhaseSpeed * 0.9 + p.Phase) * p.WobbleAmp;
+                double ca = Math.Cos(p.BaseRotation);
+                double sa = Math.Sin(p.BaseRotation);
+                p.X += (ca * drift - sa * sway) * dt;
+                p.Y += (sa * drift + ca * sway) * dt;
+
+                if (p.X < -margin) p.X += width + margin * 2;
+                else if (p.X > width + margin) p.X -= width + margin * 2;
+                if (p.Y < -margin) p.Y += height + margin * 2;
+                else if (p.Y > height + margin) p.Y -= height + margin * 2;
+
+                double twinkle = 0.5 + 0.5 * Math.Sin(_time * p.PhaseSpeed * 1.8 + p.Phase * 2.1);
+                p.Alpha = p.BaseAlpha * (0.18 + 0.82 * twinkle * twinkle);
+                continue;
+            }
+
+            if (p.PivotY < 0.5)
+            {
+                // 光束:绕光源轻微摆动 + 缓慢呼吸明暗
+                double wave = Math.Sin(_time * p.PhaseSpeed * speedMul + p.Phase);
+                p.Rotation = p.BaseRotation + wave * p.WobbleAmp;
+                p.Alpha = p.BaseAlpha * (0.72 + 0.28 * Math.Sin(_time * p.PhaseSpeed * 0.85 * speedMul + p.Phase * 1.7 + 0.6));
+            }
+            else
+            {
+                // 光源泛光:缓慢呼吸
+                p.Alpha = p.BaseAlpha * (0.86 + 0.14 * Math.Sin(_time * p.PhaseSpeed * speedMul + p.Phase));
+            }
+        }
+    }
+
+    private void FillNebulaField(AppSettings settings, double width, double height)
+    {
+        _particles.Clear();
+        _nebulaDensity = settings.Density;
+
+        IReadOnlyList<SpriteData> clouds = BuiltInSpriteLibrary.Nebula;
+        double density = Math.Clamp(settings.Density, 10, 400);
+
+        // 星云气团
+        int cloudCount = clouds.Count > 0 ? Math.Clamp((int)Math.Round(density * 0.06), 3, 16) : 0;
+        for (int i = 0; i < cloudCount; i++)
+        {
+            _particles.Add(new Particle
+            {
+                X = Rand(0, width),
+                Y = Rand(0, height),
+                Size = Rand(_theme.MinSize, _theme.MaxSize),
+                Color = _theme.Colors[_rng.Next(_theme.Colors.Length)],
+                Shape = ShapeKind.SpriteSoft,
+                Sprite = clouds[_rng.Next(clouds.Count)],
+                BaseSpeed = Rand(_theme.MinSpeed, _theme.MaxSpeed),
+                WobbleAmp = Rand(_theme.WobbleMin, _theme.WobbleMax),
+                Phase = Rand(0, Math.PI * 2),
+                PhaseSpeed = Rand(_theme.WobbleFreqMin, _theme.WobbleFreqMax),
+                Rotation = Rand(0, Math.PI * 2),
+                RotationSpeed = Rand(-_theme.RotationSpeed, _theme.RotationSpeed),
+                BaseAlpha = Rand(_theme.AlphaMin, _theme.AlphaMax),
+                Alpha = 1,
+                Life = double.PositiveInfinity,
+                MaxLife = double.PositiveInfinity,
+            });
+        }
+
+        // 闪烁的星星
+        int starCount = Math.Clamp((int)Math.Round(density * 0.8), 24, 160);
+        uint[] starColors = { 0xFFFFFFFF, 0xFFD8E4FF, 0xFFFFE9C4, 0xFFFFD0EC, 0xFFBFD4FF };
+        for (int i = 0; i < starCount; i++)
+        {
+            _particles.Add(new Particle
+            {
+                X = Rand(0, width),
+                Y = Rand(0, height),
+                Size = Rand(1.0, 2.8),
+                Color = starColors[_rng.Next(starColors.Length)],
+                Shape = ShapeKind.Glow,
+                BaseSpeed = Rand(1, 4),
+                WobbleAmp = Rand(1, 3),
+                Phase = Rand(0, Math.PI * 2),
+                PhaseSpeed = Rand(0.25, 1.6),
+                Rotation = 0,
+                RotationSpeed = 0,
+                BaseAlpha = Rand(0.5, 1.0),
+                Alpha = 1,
+                Life = double.PositiveInfinity,
+                MaxLife = double.PositiveInfinity,
+            });
+        }
+    }
+
+    private void UpdateNebulaField(double dt, AppSettings settings, double width, double height)
+    {
+        if (Math.Abs(settings.Density - _nebulaDensity) > 0.5)
+        {
+            FillNebulaField(settings, width, height);
+            return;
+        }
+
+        double speedMul = Math.Clamp(settings.Speed, 0.05, 5.0);
+        double angle = settings.WindAngle * Math.PI / 180.0;
+        double dirX = Math.Sin(angle);
+        double dirY = Math.Cos(angle);
+        double windSign = dirX >= 0 ? 1.0 : -1.0;
+        double sizeScale = Math.Clamp(settings.SizeScale, 0.1, 4.0);
+        const double margin = 20;
+
+        for (int i = _particles.Count - 1; i >= 0; i--)
+        {
+            Particle p = _particles[i];
+
+            if (p.Shape == ShapeKind.Glow)
+            {
+                // 星星:缓缓漂移 + 闪烁
+                double drift = p.BaseSpeed * speedMul;
+                double sway = Math.Sin(_time * p.PhaseSpeed * 0.5 + p.Phase) * p.WobbleAmp;
+                p.X += windSign * drift * dt;
+                p.Y += (sway + dirY * 0.4) * dt;
+
+                if (p.X < -margin) p.X += width + margin * 2;
+                else if (p.X > width + margin) p.X -= width + margin * 2;
+                if (p.Y < -margin) p.Y += height + margin * 2;
+                else if (p.Y > height + margin) p.Y -= height + margin * 2;
+
+                double twinkle = 0.5 + 0.5 * Math.Sin(_time * p.PhaseSpeed * 1.6 + p.Phase * 1.9);
+                p.Alpha = p.BaseAlpha * (0.22 + 0.78 * twinkle * twinkle);
+                continue;
+            }
+
+            // 星云气团:缓慢漂移 + 上下起伏 + 极慢旋转,出屏后无缝回绕
+            double speed = p.BaseSpeed * speedMul;
+            double gust = 0.85 + 0.15 * Math.Sin(_time * p.PhaseSpeed * 0.7 + p.Phase * 1.5);
+            p.VX = windSign * speed * gust;
+            p.VY = Math.Sin(_time * p.PhaseSpeed + p.Phase) * p.WobbleAmp + dirY * 1.2;
+            p.X += p.VX * dt;
+            p.Y += p.VY * dt;
+            p.Rotation += p.RotationSpeed * dt;
+            p.Alpha = p.BaseAlpha;
+
+            double halfW = Math.Max(4.0, p.Size * sizeScale * 1.3);
+            double halfH = halfW;
+            double minX = -halfW;
+            double maxX = width + halfW;
+            double minY = -halfH;
+            double maxY = height + halfH;
+            double spanX = maxX - minX;
+            double spanY = maxY - minY;
+            if (p.X < minX) p.X += spanX;
+            else if (p.X > maxX) p.X -= spanX;
+            if (p.Y < minY) p.Y += spanY;
+            else if (p.Y > maxY) p.Y -= spanY;
+        }
+    }
+
+    private void FillAuroraField(AppSettings settings, double width, double height)
+    {
+        _particles.Clear();
+        _auroraDensity = settings.Density;
+
+        IReadOnlyList<SpriteData> curtains = BuiltInSpriteLibrary.Aurora;
+        double density = Math.Clamp(settings.Density, 10, 400);
+
+        // 极光帷幕:大幅横向铺展在画面上半部
+        int curtainCount = curtains.Count > 0 ? Math.Clamp((int)Math.Round(density * 0.03), 2, 6) : 0;
+        for (int i = 0; i < curtainCount; i++)
+        {
+            double tie = Rand(-0.06, 0.06);
+            _particles.Add(new Particle
+            {
+                X = width * Rand(0.28, 0.72),
+                Y = height * Rand(0.30, 0.46),
+                Size = Rand(_theme.MinSize, _theme.MaxSize),
+                Color = _theme.Colors[_rng.Next(_theme.Colors.Length)],
+                Shape = ShapeKind.SpriteSoft,
+                Sprite = curtains[_rng.Next(curtains.Count)],
+                BaseSpeed = Rand(_theme.MinSpeed, _theme.MaxSpeed),
+                BaseRotation = tie,
+                WobbleAmp = Rand(_theme.WobbleMin, _theme.WobbleMax),
+                Phase = Rand(0, Math.PI * 2),
+                PhaseSpeed = Rand(_theme.WobbleFreqMin, _theme.WobbleFreqMax),
+                Rotation = tie,
+                RotationSpeed = 0,
+                BaseAlpha = Rand(_theme.AlphaMin, _theme.AlphaMax),
+                Alpha = 1,
+                PivotX = 0.5,
+                PivotY = 0.5,
+                Life = double.PositiveInfinity,
+                MaxLife = double.PositiveInfinity,
+            });
+        }
+
+        // 夜空里的星星
+        int starCount = Math.Clamp((int)Math.Round(density * 0.6), 24, 140);
+        uint[] starColors = { 0xFFFFFFFF, 0xFFD8E4FF, 0xFFFFE9C4, 0xFFCFE0FF };
+        for (int i = 0; i < starCount; i++)
+        {
+            _particles.Add(new Particle
+            {
+                X = Rand(0, width),
+                Y = Rand(0, height),
+                Size = Rand(1.0, 2.6),
+                Color = starColors[_rng.Next(starColors.Length)],
+                Shape = ShapeKind.Glow,
+                BaseSpeed = Rand(1, 3),
+                WobbleAmp = Rand(1, 3),
+                Phase = Rand(0, Math.PI * 2),
+                PhaseSpeed = Rand(0.25, 1.5),
+                Rotation = 0,
+                RotationSpeed = 0,
+                BaseAlpha = Rand(0.45, 1.0),
+                Alpha = 1,
+                Life = double.PositiveInfinity,
+                MaxLife = double.PositiveInfinity,
+            });
+        }
+    }
+
+    private void UpdateAuroraField(double dt, AppSettings settings, double width, double height)
+    {
+        if (Math.Abs(settings.Density - _auroraDensity) > 0.5)
+        {
+            FillAuroraField(settings, width, height);
+            return;
+        }
+
+        double speedMul = Math.Clamp(settings.Speed, 0.05, 5.0);
+        double angle = settings.WindAngle * Math.PI / 180.0;
+        double dirX = Math.Sin(angle);
+        double windSign = dirX >= 0 ? 1.0 : -1.0;
+        double sizeScale = Math.Clamp(settings.SizeScale, 0.1, 4.0);
+        const double margin = 20;
+
+        for (int i = _particles.Count - 1; i >= 0; i--)
+        {
+            Particle p = _particles[i];
+
+            if (p.Shape == ShapeKind.Glow)
+            {
+                // 星星:缓缓漂移 + 闪烁
+                double drift = p.BaseSpeed * speedMul;
+                double sway = Math.Sin(_time * p.PhaseSpeed * 0.5 + p.Phase) * p.WobbleAmp;
+                p.X += windSign * drift * dt;
+                p.Y += sway * dt;
+
+                if (p.X < -margin) p.X += width + margin * 2;
+                else if (p.X > width + margin) p.X -= width + margin * 2;
+                if (p.Y < -margin) p.Y += height + margin * 2;
+                else if (p.Y > height + margin) p.Y -= height + margin * 2;
+
+                double twinkle = 0.5 + 0.5 * Math.Sin(_time * p.PhaseSpeed * 1.6 + p.Phase * 1.9);
+                p.Alpha = p.BaseAlpha * (0.22 + 0.78 * twinkle * twinkle);
+                continue;
+            }
+
+            // 极光帷幕:横向缓慢漂移,上下起伏,轻微扭转,明暗呼吸
+            double freq = p.PhaseSpeed * speedMul;
+            double speed = p.BaseSpeed * speedMul;
+            double gust = 0.8 + 0.2 * Math.Sin(_time * freq * 0.6 + p.Phase * 1.3);
+            p.VX = windSign * speed * gust;
+            p.VY = Math.Cos(_time * freq + p.Phase) * p.WobbleAmp * freq;
+            p.X += p.VX * dt;
+            p.Y += p.VY * dt;
+            p.Rotation = p.BaseRotation + Math.Sin(_time * freq * 0.8 + p.Phase * 1.7) * 0.018;
+            p.Alpha = p.BaseAlpha * (0.72 + 0.28 * Math.Sin(_time * freq * 1.1 + p.Phase * 2.3 + 0.5));
+
+            double halfW = Math.Max(4.0, p.Size * sizeScale * 1.12);
+            double spanX = width + halfW * 2.0;
+            if (p.X < -halfW) p.X += spanX;
+            else if (p.X > width + halfW) p.X -= spanX;
+        }
+    }
+
     private void FillInitial(AppSettings settings, double width, double height)
     {
         _particles.Clear();
@@ -258,10 +717,33 @@ public sealed class ParticleEngine
 
         bool useSprite = settings.UseCustomParticles && _sprites.Count > 0;
         SpriteData? sprite = useSprite ? _sprites[_rng.Next(_sprites.Count)] : null;
-        double size = useSprite
-            ? settings.SpriteSize * 0.5 * Rand(0.8, 1.2)
-            : Rand(theme.MinSize, theme.MaxSize);
-        ShapeKind shape = useSprite ? ShapeKind.Sprite : theme.Shape;
+        bool softSprite = false;
+        double size;
+        if (useSprite)
+        {
+            size = settings.SpriteSize * 0.5 * Rand(0.8, 1.2);
+        }
+        else
+        {
+            IReadOnlyList<SpriteData>? builtIn = theme.BuiltInSprites switch
+            {
+                BuiltInSpriteSet.Mist => BuiltInSpriteLibrary.Mist,
+                BuiltInSpriteSet.Ink => BuiltInSpriteLibrary.Ink,
+                _ => null,
+            };
+            if (builtIn != null && builtIn.Count > 0)
+            {
+                useSprite = true;
+                softSprite = true;
+                sprite = builtIn[_rng.Next(builtIn.Count)];
+                size = Rand(theme.MinSize, theme.MaxSize);
+            }
+            else
+            {
+                size = Rand(theme.MinSize, theme.MaxSize);
+            }
+        }
+        ShapeKind shape = useSprite ? (softSprite ? ShapeKind.SpriteSoft : ShapeKind.Sprite) : theme.Shape;
 
         return new Particle
         {
@@ -289,7 +771,8 @@ public sealed class ParticleEngine
     {
         const double margin = 40;
 
-        if (theme.Motion == MotionMode.Drift || theme.Motion == MotionMode.Vortex)
+        if (theme.Motion == MotionMode.Drift || theme.Motion == MotionMode.Vortex ||
+            theme.Motion == MotionMode.Mist)
         {
             x = Rand(0, width);
             y = Rand(0, height);
@@ -307,15 +790,25 @@ public sealed class ParticleEngine
         }
 
         double horizontal = Math.Abs(dx);
-        if (horizontal > 0.35 && _rng.NextDouble() < horizontal * 0.7)
+        double vertical = Math.Abs(dy);
+
+        // 按两侧的"进入通量"分配出生边:
+        // 只要存在水平风,就有一部分粒子从迎风侧进入,避免斜风时
+        // 下风侧的底部/顶部角落长期没有粒子(例如 15° 风时左下角没雨)。
+        double horizontalFlux = horizontal * height;
+        double verticalFlux = vertical * width;
+        double sideProbability = horizontalFlux + verticalFlux > 0
+            ? horizontalFlux / (horizontalFlux + verticalFlux)
+            : 0;
+
+        if (_rng.NextDouble() < sideProbability)
         {
-            // 从迎风侧进入
             x = dx > 0 ? -margin : width + margin;
-            y = Rand(-margin, height + margin);
+            y = Rand(0, height);
         }
         else
         {
-            x = Rand(-margin, width + margin);
+            x = Rand(0, width);
             y = dy >= 0 ? -margin : height + margin;
         }
     }
@@ -387,6 +880,14 @@ public sealed class ParticleEngine
                     p.VY = Math.Sin(wanderAngle) * speed + dirY * 6.0;
                     break;
 
+                case MotionMode.Mist:
+                    // 顺着风向一致地缓慢水平漂移,叠加轻微的上下起伏,像薄雾缓缓流过桌面
+                    double windSign = dirX >= 0 ? 1.0 : -1.0;
+                    double gust = 0.85 + 0.15 * Math.Sin(_time * p.PhaseSpeed * 0.7 + p.Phase * 1.7);
+                    p.VX = windSign * speed * gust;
+                    p.VY = Math.Sin(_time * p.PhaseSpeed + p.Phase) * p.WobbleAmp + dirY * 1.5;
+                    break;
+
                 case MotionMode.Vortex:
                     double orbitX = p.X - width * 0.5;
                     double orbitY = p.Y - height * 0.5;
@@ -433,7 +934,23 @@ public sealed class ParticleEngine
                 p.Alpha = p.BaseAlpha;
             }
 
-            if (p.X < -margin || p.X > width + margin || p.Y < -margin || p.Y > height + margin)
+            if (_theme.Motion == MotionMode.Mist)
+            {
+                // 大尺寸贴图(雾/水墨)在屏幕外回绕:贴图四边透明,回绕点完全不可见
+                double halfW = Math.Max(4.0, p.Size * Math.Clamp(settings.SizeScale, 0.1, 4.0) * 1.3);
+                double halfH = halfW;
+                double minX = -halfW;
+                double maxX = width + halfW;
+                double minY = -halfH;
+                double maxY = height + halfH;
+                double spanX = maxX - minX;
+                double spanY = maxY - minY;
+                if (p.X < minX) p.X += spanX;
+                else if (p.X > maxX) p.X -= spanX;
+                if (p.Y < minY) p.Y += spanY;
+                else if (p.Y > maxY) p.Y -= spanY;
+            }
+            else if (p.X < -margin || p.X > width + margin || p.Y < -margin || p.Y > height + margin)
             {
                 _particles.RemoveAt(i);
             }
@@ -526,13 +1043,13 @@ public sealed class ParticleEngine
         _rippleTimer -= dt;
         if (_rippleTimer <= 0)
         {
-            int count = 1 + Math.Clamp(TargetCount(settings) / 220, 0, 2);
+            int count = 1 + Math.Clamp(TargetCount(settings) / 280, 0, 1);
             for (int i = 0; i < count; i++)
             {
                 SpawnRipple(width, height);
             }
 
-            _rippleTimer = Rand(0.25, 0.65);
+            _rippleTimer = Rand(0.42, 0.9);
         }
 
         for (int i = _particles.Count - 1; i >= 0; i--)
@@ -547,17 +1064,52 @@ public sealed class ParticleEngine
             }
 
             double progress = 1 - p.Life / p.MaxLife;
-            p.Size = 1.5 + (p.BaseSpeed - 1.5) * progress;
-            p.Alpha = p.BaseAlpha * (1 - progress) * (1 - progress);
             p.Rotation = 0;
+
+            if (p.Shape == ShapeKind.SpriteSoft)
+            {
+                // 水波贴图:先快后慢向外扩散,淡入后缓缓淡出
+                double eased = 1 - Math.Pow(1 - progress, 1.9);
+                p.Size = 8.0 + (p.BaseSpeed - 8.0) * eased;
+                double fadeIn = Math.Min(1.0, progress * 9.0);
+                double fadeOut = Math.Pow(1 - progress, 1.15);
+                p.Alpha = p.BaseAlpha * fadeIn * fadeOut;
+            }
+            else
+            {
+                p.Size = 1.5 + (p.BaseSpeed - 1.5) * progress;
+                p.Alpha = p.BaseAlpha * (1 - progress) * (1 - progress);
+            }
         }
     }
 
     private void SpawnRipple(double width, double height)
     {
         double maxRadius = Rand(_theme.MinSize, _theme.MaxSize);
-        double life = Rand(1.2, 2.4);
+        double life = Rand(1.5, 2.9);
         uint color = _theme.Colors[_rng.Next(_theme.Colors.Length)];
+
+        IReadOnlyList<SpriteData> sprites = BuiltInSpriteLibrary.Ripples;
+        if (sprites.Count > 0)
+        {
+            // 贴图外圈亮环位于半径的 80%,换算到目标可见半径
+            _particles.Add(new Particle
+            {
+                X = Rand(width * 0.05, width * 0.95),
+                Y = Rand(height * 0.05, height * 0.95),
+                Size = 8.0,
+                BaseSpeed = maxRadius / 0.8,
+                Color = color,
+                Shape = ShapeKind.SpriteSoft,
+                Sprite = sprites[_rng.Next(sprites.Count)],
+                BaseAlpha = Rand(_theme.AlphaMin, _theme.AlphaMax),
+                Alpha = 1,
+                Life = life,
+                MaxLife = life,
+                Rotation = 0,
+            });
+            return;
+        }
 
         _particles.Add(new Particle
         {
@@ -656,6 +1208,15 @@ public sealed class ParticleEngine
         _lastCursorY = cursor.Y;
     }
 
+    /// <summary>
+    /// 交互特效(拖尾/点击/音乐)使用的基础尺寸。内置贴图主题(薄雾)的粒子尺寸非常大,
+    /// 特效改用固定的小尺寸光晕,避免拖尾和点击炸开出现巨大的光团。
+    /// </summary>
+    private double EffectBaseSize(ThemeDefinition theme) =>
+        theme.BuiltInSprites != BuiltInSpriteSet.None
+            ? Rand(6.0, 13.0)
+            : Rand(theme.MinSize, theme.MaxSize);
+
     private void SpawnTrailParticle(AppSettings settings, double x, double y, double vx, double vy)
     {
         if (_trails.Count > 800) _trails.RemoveAt(0);
@@ -663,7 +1224,7 @@ public sealed class ParticleEngine
         var theme = _theme;
         double life = Rand(0.35, 0.75) * Math.Clamp(settings.TrailLife, 0.3, 2.0);
         double opacity = Math.Clamp(settings.TrailOpacity, 0.1, 1.0);
-        double size = Rand(theme.MinSize, theme.MaxSize) * 0.9 * Math.Clamp(settings.TrailSize, 0.2, 3.0);
+        double size = EffectBaseSize(theme) * 0.9 * Math.Clamp(settings.TrailSize, 0.2, 3.0);
         uint color = theme.TrailColors.Length > 0
             ? theme.TrailColors[_rng.Next(theme.TrailColors.Length)]
             : theme.Colors[0];
@@ -730,7 +1291,7 @@ public sealed class ParticleEngine
             double angle = i * Math.PI * 2.0 / count + Rand(-0.18, 0.18);
             double speed = Rand(80, 260) * Math.Clamp(strength, 0.6, 2.0) * speedScale;
             double life = Rand(0.45, 0.95) * lifeScale;
-            double size = Rand(theme.MinSize, theme.MaxSize) * 1.05 * sizeScale;
+            double size = EffectBaseSize(theme) * 1.05 * sizeScale;
             uint color = theme.TrailColors.Length > 0
                 ? theme.TrailColors[_rng.Next(theme.TrailColors.Length)]
                 : theme.Colors[0];
@@ -779,7 +1340,7 @@ public sealed class ParticleEngine
             double angle = i * Math.PI * 2.0 / count + Rand(-0.08, 0.08);
             double speed = Rand(120, 340) * speedScale;
             double life = Rand(0.8, 1.6) * lifeScale;
-            double size = Rand(theme.MinSize, theme.MaxSize) * 1.5 * sizeScale;
+            double size = EffectBaseSize(theme) * 1.5 * sizeScale;
             uint color = theme.Colors[_rng.Next(theme.Colors.Length)];
 
             _trails.Add(new Particle
@@ -975,7 +1536,7 @@ public sealed class ParticleEngine
                 double angle = Rand(0, Math.PI * 2);
                 double speed = Rand(40, 180) * strength;
                 double life = Rand(0.5, 1.0) * lifeScale;
-                double size = Rand(_theme.MinSize, _theme.MaxSize) * 1.1 * sizeScale;
+                double size = EffectBaseSize(_theme) * 1.1 * sizeScale;
                 uint color = _theme.TrailColors.Length > 0
                     ? _theme.TrailColors[_rng.Next(_theme.TrailColors.Length)]
                     : _theme.Colors[0];

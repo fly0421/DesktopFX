@@ -39,6 +39,13 @@ public sealed class Particle
     /// <summary>使用自定义 PNG 粒子时对应的图片数据。</summary>
     public SpriteData? Sprite;
 
+    /// <summary>内置贴图锚点(0..1),默认中心;光束类贴图为顶端中点。</summary>
+    public double PivotX = 0.5;
+    public double PivotY = 0.5;
+
+    /// <summary>基准角度(光束用于绕光源摆动,尘埃用于漂移方向)。</summary>
+    public double BaseRotation;
+
     public bool IsTrail;
 }
 

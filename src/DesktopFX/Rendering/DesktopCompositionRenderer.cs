@@ -18,10 +18,11 @@ namespace DesktopFX.Rendering;
 /// Windows 11 24H2+ "raised desktop" 下的桌面层渲染器。
 /// 用 DirectComposition 表面绘制,窗口挂在 Progman 下、图标层 DefView 之后、壁纸 WorkerW 之前。
 ///
-/// 渲染分两层:
+/// 渲染分两层 + GPU 薄雾:
 ///  - 清晰层:非柔光(非 Glow)粒子,按物理分辨率绘制,保持原始锐度;
-///  - 柔光层:Glow 粒子(轨迹、散景等),按半分辨率绘制后由 GPU 线性放大,
-///    像素量降到 1/4,画面反而更顺滑。
+///  - 柔光层:Glow 粒子(轨迹、散景等),按 0.4 分辨率绘制后由 GPU 线性放大;
+///  - 薄雾:内置雾贴图直接作为 DirectComposition 子视觉提交,GPU 原分辨率线性采样合成,
+///    每帧只更新位置/透明度,没有 CPU 像素绘制,画面最顺滑。
 /// </summary>
 public sealed unsafe class DesktopCompositionRenderer : IDisposable
 {
@@ -80,11 +81,18 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
     private IDCompositionVisual? _rootVisual;
     private IDCompositionVisual? _sharpVisual;
     private IDCompositionVisual? _softVisual;
+    private IDCompositionVisual? _fogRootVisual;
 
     private RenderTarget? _sharpTarget;
     private RenderTarget? _softTarget;
     private bool _sharpEmpty = true;
     private bool _softEmpty = true;
+
+    private readonly List<IDCompositionVisual3> _mistVisualPool = new();
+    private readonly List<SpriteData?> _mistVisualSprite = new();
+    private readonly Dictionary<SpriteData, IDCompositionVirtualSurface> _mistSurfaceCache = new();
+    private int _mistVisibleCount;
+    private bool _mistWasActive;
 
     public IntPtr Handle => _hwnd;
 
@@ -163,8 +171,12 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
         _sharpVisual.SetContent(_sharpTarget.Surface);
         _rootVisual.AddVisual(_sharpVisual, true, null);
 
+        _fogRootVisual = _compositionDevice.CreateVisual();
+        _rootVisual.AddVisual(_fogRootVisual, true, null);
+
         _softVisual = _compositionDevice.CreateVisual();
         _softVisual.SetContent(_softTarget.Surface);
+        _softVisual.SetBitmapInterpolationMode(BitmapInterpolationMode.Linear);
         _softVisual.SetTransform(Matrix3x2.CreateScale((float)(1.0 / SoftScale)));
         _rootVisual.AddVisual(_softVisual, true, null);
 
@@ -233,7 +245,7 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
     {
         if (_disposed || !_visible ||
             _d3dContext == null || _compositionDevice == null ||
-            _sharpTarget == null || _softTarget == null)
+            _sharpTarget == null || _softTarget == null || _fogRootVisual == null)
         {
             return;
         }
@@ -257,11 +269,185 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
             rendered = true;
         }
 
-        if (rendered)
+        bool mistChanged = UpdateMistVisuals(layers);
+
+        if (rendered || mistChanged)
         {
             _compositionDevice.Commit();
             // 不每帧等待合成器完成:该等待会把帧率锁死在显示器刷新率,
             // 并在 120 帧下引入约 12ms 的阻塞。合成器会自行按垂直同步呈现。
+        }
+    }
+
+    /// <summary>
+    /// 把内置薄雾粒子同步为 DirectComposition 子视觉:每个雾团复用一个带雾贴图的虚拟表面,
+    /// 每帧只更新变换矩阵与不透明度,由 GPU 按屏幕原生分辨率做线性过滤合成。
+    /// </summary>
+    private bool UpdateMistVisuals(IReadOnlyList<EffectLayer> layers)
+    {
+        if (_compositionDevice == null || _fogRootVisual == null) return false;
+
+        int used = 0;
+        for (int li = 0; li < layers.Count; li++)
+        {
+            EffectLayer layer = layers[li];
+            double scale = layer.Scale;
+            double sizeScale = Math.Max(0.1, layer.Settings.SizeScale);
+            double layerOpacity = Math.Clamp(layer.Settings.Opacity * layer.OpacityMultiplier, 0.0, 1.0);
+            IReadOnlyList<Particle> particles = layer.Engine.Particles;
+
+            for (int i = 0; i < particles.Count; i++)
+            {
+                Particle p = particles[i];
+                if (p.Shape != ShapeKind.SpriteSoft) continue;
+
+                SpriteData? sprite = p.Sprite;
+                if (sprite == null || sprite.Width <= 0 || sprite.Height <= 0) continue;
+
+                double alpha = Math.Clamp(p.Alpha * layerOpacity, 0.0, 1.0);
+                if (alpha <= 0.004) continue;
+
+                // 与 PixelPainter.DrawSprite 一致:Size 是较长边的半长
+                double maxSize = 2.0 * p.Size * sizeScale * scale;
+                double aspect = sprite.Width / (double)sprite.Height;
+                double drawWidth = aspect >= 1.0 ? maxSize : maxSize * aspect;
+                double drawHeight = aspect >= 1.0 ? maxSize / aspect : maxSize;
+                if (drawWidth < 1.0 || drawHeight < 1.0) continue;
+
+                double cx = p.X * scale + layer.OffsetX;
+                double cy = p.Y * scale + layer.OffsetY;
+
+                IDCompositionVisual3 visual = EnsureMistVisual(used);
+                if (!ReferenceEquals(_mistVisualSprite[used], sprite))
+                {
+                    try
+                    {
+                        visual.SetContent(GetMistSurface(sprite));
+                        _mistVisualSprite[used] = sprite;
+                    }
+                    catch (Exception ex)
+                    {
+                        DesktopFX.Services.Log.Write(ex);
+                        _mistVisualSprite[used] = sprite;
+                        continue;
+                    }
+                }
+
+                float sx = (float)(drawWidth / sprite.Width);
+                float sy = (float)(drawHeight / sprite.Height);
+                Matrix3x2 transform =
+                    Matrix3x2.CreateTranslation((float)(-sprite.Width * p.PivotX), (float)(-sprite.Height * p.PivotY))
+                    * Matrix3x2.CreateScale(sx, sy)
+                    * Matrix3x2.CreateRotation((float)p.Rotation)
+                    * Matrix3x2.CreateTranslation((float)cx, (float)cy);
+                visual.SetTransform(transform);
+                visual.SetOpacity((float)alpha);
+                used++;
+            }
+        }
+
+        bool changed = used > 0;
+        if (used < _mistVisibleCount)
+        {
+            for (int i = used; i < _mistVisibleCount; i++)
+            {
+                _mistVisualPool[i].SetOpacity(0f);
+            }
+            changed = true;
+        }
+        else if (used > _mistVisibleCount)
+        {
+            changed = true;
+        }
+        _mistVisibleCount = used;
+
+        if (_mistWasActive && used == 0) changed = true;
+        _mistWasActive = used > 0;
+        return changed;
+    }
+
+    private IDCompositionVisual3 EnsureMistVisual(int index)
+    {
+        while (_mistVisualPool.Count <= index)
+        {
+            IDCompositionVisual baseVisual = _compositionDevice!.CreateVisual();
+            IDCompositionVisual3 visual = baseVisual.QueryInterface<IDCompositionVisual3>();
+            visual.SetBitmapInterpolationMode(BitmapInterpolationMode.Linear);
+            _fogRootVisual!.AddVisual(visual, false, null);
+            _mistVisualPool.Add(visual);
+            _mistVisualSprite.Add(null);
+            baseVisual.Dispose();
+        }
+
+        return _mistVisualPool[index];
+    }
+
+    private IDCompositionVirtualSurface GetMistSurface(SpriteData sprite)
+    {
+        if (_mistSurfaceCache.TryGetValue(sprite, out IDCompositionVirtualSurface? existing))
+        {
+            return existing;
+        }
+
+        int width = sprite.Width;
+        int height = sprite.Height;
+        IDCompositionVirtualSurface surface = _compositionDevice!.CreateVirtualSurface(
+            (uint)width,
+            (uint)height,
+            Format.B8G8R8A8_UNorm,
+            Vortice.DXGI.AlphaMode.Premultiplied);
+
+        try
+        {
+            var description = new Texture2DDescription
+            {
+                Width = (uint)width,
+                Height = (uint)height,
+                MipLevels = 1,
+                ArraySize = 1,
+                Format = Format.B8G8R8A8_UNorm,
+                SampleDescription = new SampleDescription(1, 0),
+                Usage = ResourceUsage.Default,
+                BindFlags = BindFlags.None,
+                CPUAccessFlags = CpuAccessFlags.None,
+                MiscFlags = ResourceOptionFlags.None,
+            };
+            using ID3D11Texture2D upload = _d3dDevice!.CreateTexture2D(description);
+
+            uint[] pixels = sprite.Pixels;
+            fixed (uint* ptr = pixels)
+            {
+                _d3dContext!.UpdateSubresource(
+                    new ReadOnlySpan<uint>(ptr, width * height),
+                    upload,
+                    0,
+                    (uint)(width * 4),
+                    0,
+                    null);
+            }
+
+            using (IDXGISurface dxgiSurface = surface.BeginDraw<IDXGISurface>(null, out Int2 updateOffset))
+            using (ID3D11Texture2D targetTexture = dxgiSurface.QueryInterface<ID3D11Texture2D>())
+            {
+                _d3dContext!.CopySubresourceRegion(
+                    targetTexture,
+                    0,
+                    (uint)updateOffset.X,
+                    (uint)updateOffset.Y,
+                    0,
+                    upload,
+                    0,
+                    null);
+            }
+
+            surface.EndDraw();
+            _mistSurfaceCache[sprite] = surface;
+            return surface;
+        }
+        catch
+        {
+            surface.Dispose();
+            throw;
         }
     }
 
@@ -400,6 +586,19 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
             _hwnd = IntPtr.Zero;
         }
 
+        for (int i = 0; i < _mistVisualPool.Count; i++)
+        {
+            DisposeQuietly(_mistVisualPool[i]);
+        }
+        _mistVisualPool.Clear();
+        _mistVisualSprite.Clear();
+        foreach (IDCompositionVirtualSurface surface in _mistSurfaceCache.Values)
+        {
+            DisposeQuietly(surface);
+        }
+        _mistSurfaceCache.Clear();
+        _mistVisibleCount = 0;
+
         _sharpTarget?.Dispose();
         _softTarget?.Dispose();
         _sharpTarget = null;
@@ -407,6 +606,7 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
 
         DisposeQuietly(_sharpVisual);
         DisposeQuietly(_softVisual);
+        DisposeQuietly(_fogRootVisual);
         DisposeQuietly(_rootVisual);
         DisposeQuietly(_compositionTarget);
         DisposeQuietly(_compositionDevice);
@@ -416,6 +616,7 @@ public sealed unsafe class DesktopCompositionRenderer : IDisposable
 
         _sharpVisual = null;
         _softVisual = null;
+        _fogRootVisual = null;
         _rootVisual = null;
         _compositionTarget = null;
         _compositionDevice = null;

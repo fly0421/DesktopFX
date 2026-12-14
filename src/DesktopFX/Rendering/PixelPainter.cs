@@ -91,10 +91,11 @@ internal static unsafe class PixelPainter
     internal static bool IncludeShape(ShapeKind shape, GlowFilter filter)
     {
         bool isGlow = shape == ShapeKind.Glow;
+        bool isFog = shape == ShapeKind.SpriteSoft;
         return filter switch
         {
             GlowFilter.Only => isGlow,
-            GlowFilter.Exclude => !isGlow,
+            GlowFilter.Exclude => !isGlow && !isFog,
             _ => true,
         };
     }
@@ -124,11 +125,13 @@ internal static unsafe class PixelPainter
             ShapeKind.Rect => DrawRectangle(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
             ShapeKind.Snowflake => DrawSnowflake(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
             ShapeKind.Band => DrawBand(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
+            ShapeKind.Cloud => DrawCloud(buffer, width, height, stride, cx, cy, r, p, color, alpha),
             ShapeKind.Butterfly => DrawButterfly(buffer, width, height, stride, cx, cy, r, p, color, alpha),
             ShapeKind.Jellyfish => DrawJellyfish(buffer, width, height, stride, cx, cy, r, p, color, alpha),
             ShapeKind.Bolt => DrawBolt(buffer, width, height, stride, cx, cy, r, p, color, alpha),
             ShapeKind.Ribbon => DrawRibbon(buffer, width, height, stride, cx, cy, r, p.Rotation, color, alpha),
             ShapeKind.Sprite => DrawSprite(buffer, width, height, stride, cx, cy, r, p, color, alpha),
+            ShapeKind.SpriteSoft => DrawSprite(buffer, width, height, stride, cx, cy, r, p, color, alpha),
             _ => DrawDot(buffer, width, height, stride, cx, cy, r, color, alpha),
         };
     }
@@ -569,6 +572,40 @@ internal static unsafe class PixelPainter
         return Box(x0, y0, x1, y1);
     }
 
+    private static Rect DrawCloud(
+        uint* buffer, int width, int height, int stride,
+        double cx, double cy, double radius, Particle p, uint color, double alpha)
+    {
+        // 每朵云略微镜像/拉伸,避免所有云长一个样。
+        double mirror = (((int)(p.Phase * 13.0) & 1) == 0) ? 1.0 : -1.0;
+        double stretch = 0.92 + 0.16 * Math.Abs(Math.Sin(p.Phase * 1.7));
+        Rect dirty = Rect.Empty;
+
+        // 底部平缓的云体
+        dirty = Rect.Union(dirty, DrawEllipse(buffer, width, height, stride,
+            cx, cy + radius * 0.26, radius * 1.38 * stretch, radius * 0.58,
+            0, color, alpha * 0.55));
+
+        // 顶部和两侧蓬松的云团(软圆叠加出明暗层次)
+        dirty = Rect.Union(dirty, DrawSoftCircle(buffer, width, height, stride,
+            cx + mirror * -0.80 * radius * stretch, cy + radius * 0.05, radius * 0.64,
+            color, alpha * 0.5, 1.3));
+        dirty = Rect.Union(dirty, DrawSoftCircle(buffer, width, height, stride,
+            cx + mirror * 0.80 * radius * stretch, cy + radius * 0.05, radius * 0.64,
+            color, alpha * 0.5, 1.3));
+        dirty = Rect.Union(dirty, DrawSoftCircle(buffer, width, height, stride,
+            cx + mirror * -0.38 * radius * stretch, cy - radius * 0.26, radius * 0.68,
+            color, alpha * 0.55, 1.3));
+        dirty = Rect.Union(dirty, DrawSoftCircle(buffer, width, height, stride,
+            cx + mirror * 0.32 * radius * stretch, cy - radius * 0.30, radius * 0.60,
+            color, alpha * 0.55, 1.3));
+        dirty = Rect.Union(dirty, DrawSoftCircle(buffer, width, height, stride,
+            cx + mirror * -0.04 * radius * stretch, cy - radius * 0.60, radius * 0.48,
+            color, alpha * 0.45, 1.3));
+
+        return dirty;
+    }
+
     private static Rect DrawButterfly(
         uint* buffer, int width, int height, int stride,
         double cx, double cy, double radius, Particle p, uint color, double alpha)
@@ -731,6 +768,93 @@ internal static unsafe class PixelPainter
         return Box(x0, y0, x1, y1);
     }
 
+    private static readonly Dictionary<(SpriteData Sprite, int Width, int Height), SpriteData> ScaledSprites = new();
+    private const int MaxScaledSprites = 128;
+
+    /// <summary>
+    /// 生成指定目标尺寸的预缩放贴图(2x2 超采样双线性),按 8px 档位缓存。
+    /// 云朵等轴对齐大贴图用它逐像素 1:1 混合,避免每帧做四邻域双线性采样。
+    /// </summary>
+    private static SpriteData GetScaledSprite(SpriteData sprite, int width, int height)
+    {
+        var key = (sprite, width, height);
+        if (ScaledSprites.TryGetValue(key, out SpriteData? existing)) return existing;
+        if (ScaledSprites.Count >= MaxScaledSprites) ScaledSprites.Clear();
+
+        uint[] src = sprite.Pixels;
+        int sw = sprite.Width;
+        int sh = sprite.Height;
+        var dst = new uint[width * height];
+        double sxStep = sw / (double)width;
+        double syStep = sh / (double)height;
+        // 缩小倍数较大时(如柔光层 0.4 分辨率)使用 4x4 采样,避免细节闪烁
+        int tapsX = sxStep > 2.5 ? 4 : 2;
+        int tapsY = syStep > 2.5 ? 4 : 2;
+        double invTaps = 1.0 / (tapsX * tapsY);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                double a = 0, r = 0, g = 0, b = 0;
+                for (int oy = 0; oy < tapsY; oy++)
+                {
+                    double v = (y + (oy + 0.5) / tapsY) * syStep - 0.5;
+                    if (v < 0) v = 0;
+                    else if (v > sh - 1) v = sh - 1;
+                    int ya = (int)v;
+                    int yb = ya + 1 < sh ? ya + 1 : ya;
+                    double fy = v - ya;
+                    int rowA = ya * sw;
+                    int rowB = yb * sw;
+
+                    for (int ox = 0; ox < tapsX; ox++)
+                    {
+                        double u = (x + (ox + 0.5) / tapsX) * sxStep - 0.5;
+                        if (u < 0) u = 0;
+                        else if (u > sw - 1) u = sw - 1;
+                        int xa = (int)u;
+                        int xb = xa + 1 < sw ? xa + 1 : xa;
+                        double fx = u - xa;
+
+                        uint p00 = src[rowA + xa];
+                        uint p10 = src[rowA + xb];
+                        uint p01 = src[rowB + xa];
+                        uint p11 = src[rowB + xb];
+
+                        a += Lerp(Lerp((p00 >> 24) & 0xFF, (p10 >> 24) & 0xFF, fx),
+                                  Lerp((p01 >> 24) & 0xFF, (p11 >> 24) & 0xFF, fx), fy);
+                        r += Lerp(Lerp((p00 >> 16) & 0xFF, (p10 >> 16) & 0xFF, fx),
+                                  Lerp((p01 >> 16) & 0xFF, (p11 >> 16) & 0xFF, fx), fy);
+                        g += Lerp(Lerp((p00 >> 8) & 0xFF, (p10 >> 8) & 0xFF, fx),
+                                  Lerp((p01 >> 8) & 0xFF, (p11 >> 8) & 0xFF, fx), fy);
+                        b += Lerp(Lerp(p00 & 0xFF, p10 & 0xFF, fx),
+                                  Lerp(p01 & 0xFF, p11 & 0xFF, fx), fy);
+                    }
+                }
+
+                // 按采样数归一化并保持预乘关系(四舍五入)
+                double aAvg = a * invTaps;
+                double rAvg = r * invTaps;
+                double gAvg = g * invTaps;
+                double bAvg = b * invTaps;
+                int ia = (int)(aAvg + 0.5);
+                int ir = (int)(rAvg + 0.5);
+                int ig = (int)(gAvg + 0.5);
+                int ib = (int)(bAvg + 0.5);
+                if (ia > 255) ia = 255;
+                if (ir > ia) ir = ia;
+                if (ig > ia) ig = ia;
+                if (ib > ia) ib = ia;
+                dst[y * width + x] = ((uint)ia << 24) | ((uint)ir << 16) | ((uint)ig << 8) | (uint)ib;
+            }
+        }
+
+        var scaled = new SpriteData(width, height, dst);
+        ScaledSprites[key] = scaled;
+        return scaled;
+    }
+
     private static Rect DrawSprite(
         uint* buffer, int width, int height, int stride,
         double cx, double cy, double halfExtent, Particle p, uint color, double opacity)
@@ -746,62 +870,150 @@ internal static unsafe class PixelPainter
         double drawWidth = aspect >= 1 ? maxSize : maxSize * aspect;
         double drawHeight = aspect >= 1 ? maxSize / aspect : maxSize;
 
+        double cos = Math.Cos(p.Rotation);
+        double sin = Math.Sin(p.Rotation);
+
+        // 非中心锚点:把绘制中心换算到贴图中心
+        if (p.PivotX != 0.5 || p.PivotY != 0.5)
+        {
+            double offX = (0.5 - p.PivotX) * drawWidth;
+            double offY = (0.5 - p.PivotY) * drawHeight;
+            cx += offX * cos - offY * sin;
+            cy += offX * sin + offY * cos;
+        }
+
+        // 轴对齐贴图(如固定朝向的云朵):按 8px 档位缓存预缩放图,再 1:1 混合。
+        bool axisAligned = cos > 0.999999 && Math.Abs(sin) < 1e-6;
+        if (axisAligned)
+        {
+            int op = (int)(opacity * 255 + 0.5);
+            if (op <= 0) return Rect.Empty;
+            if (op > 255) op = 255;
+
+            int bucketW = Math.Max(8, (int)Math.Round(drawWidth / 8.0) * 8);
+            int bucketH = Math.Max(4, (int)Math.Round(bucketW / aspect));
+            SpriteData scaled = GetScaledSprite(sprite, bucketW, bucketH);
+            double halfW = bucketW * 0.5;
+            double halfH = bucketH * 0.5;
+            double radius = Math.Sqrt(halfW * halfW + halfH * halfH);
+            if (!Clip(cx, cy, radius, width, height, out int bx0, out int by0, out int bx1, out int by1))
+                return Rect.Empty;
+
+            uint[] sp = scaled.Pixels;
+            fixed (uint* spPtr = sp)
+            {
+                for (int y = by0; y <= by1; y++)
+                {
+                    double dy = y + 0.5 - cy;
+                    if (dy < -halfH || dy >= halfH) continue;
+                    int v = (int)(dy + halfH);
+                    if (v < 0) v = 0;
+                    else if (v >= bucketH) v = bucketH - 1;
+                    uint* srow = spPtr + v * bucketW;
+                    uint* row = buffer + y * stride;
+
+                    for (int x = bx0; x <= bx1; x++)
+                    {
+                        double dx = x + 0.5 - cx;
+                        if (dx < -halfW || dx >= halfW) continue;
+                        int u = (int)(dx + halfW);
+                        if (u < 0) u = 0;
+                        else if (u >= bucketW) u = bucketW - 1;
+
+                        uint s = srow[u];
+                        int sa = (int)(s >> 24);
+                        if (sa == 0) continue;
+
+                        int a, r, g, b;
+                        if (op == 255)
+                        {
+                            a = sa;
+                            r = (int)((s >> 16) & 0xFF);
+                            g = (int)((s >> 8) & 0xFF);
+                            b = (int)(s & 0xFF);
+                        }
+                        else
+                        {
+                            a = (sa * op + 127) / 255;
+                            if (a <= 0) continue;
+                            r = (int)(((s >> 16) & 0xFF) * op + 127) / 255;
+                            g = (int)(((s >> 8) & 0xFF) * op + 127) / 255;
+                            b = (int)((s & 0xFF) * op + 127) / 255;
+                        }
+
+                        BlendPremultipliedBytes(row + x, a, r, g, b);
+                    }
+                }
+            }
+
+            return Box(bx0, by0, bx1, by1);
+        }
+
         double boundRadius = Math.Sqrt(
             drawWidth * 0.5 * (drawWidth * 0.5) + drawHeight * 0.5 * (drawHeight * 0.5));
 
         if (!Clip(cx, cy, boundRadius, width, height, out int x0, out int y0, out int x1, out int y1))
             return Rect.Empty;
 
-        double cos = Math.Cos(p.Rotation);
-        double sin = Math.Sin(p.Rotation);
         double halfWidth = drawWidth * 0.5;
         double halfHeight = drawHeight * 0.5;
         int spriteWidth = sprite.Width;
         int spriteHeight = sprite.Height;
         uint[] pixels = sprite.Pixels;
 
-        for (int y = y0; y <= y1; y++)
+        double invDrawWidth = 1.0 / drawWidth;
+        double invDrawHeight = 1.0 / drawHeight;
+        double uScale = spriteWidth - 1;
+        double vScale = spriteHeight - 1;
+        double alphaCut = opacity > 0.0001 ? 0.45 / opacity : 1.0;
+
+        fixed (uint* pix = pixels)
         {
-            uint* row = buffer + y * stride;
-            double dy = y + 0.5 - cy;
-
-            for (int x = x0; x <= x1; x++)
+            for (int y = y0; y <= y1; y++)
             {
-                double dx = x + 0.5 - cx;
+                uint* row = buffer + y * stride;
+                double dy = y + 0.5 - cy;
 
-                // 逆旋转到图片空间
-                double sx = dx * cos + dy * sin;
-                double sy = -dx * sin + dy * cos;
+                for (int x = x0; x <= x1; x++)
+                {
+                    double dx = x + 0.5 - cx;
 
-                if (sx < -halfWidth || sx > halfWidth || sy < -halfHeight || sy > halfHeight)
-                    continue;
+                    // 逆旋转到图片空间
+                    double sx = dx * cos + dy * sin;
+                    double sy = -dx * sin + dy * cos;
 
-                double u = (sx / drawWidth + 0.5) * (spriteWidth - 1);
-                double v = (sy / drawHeight + 0.5) * (spriteHeight - 1);
-                if (u < 0 || v < 0 || u > spriteWidth - 1 || v > spriteHeight - 1) continue;
+                    if (sx < -halfWidth || sx > halfWidth || sy < -halfHeight || sy > halfHeight)
+                        continue;
 
-                int xa = (int)u;
-                int ya = (int)v;
-                int xb = xa + 1 < spriteWidth ? xa + 1 : xa;
-                int yb = ya + 1 < spriteHeight ? ya + 1 : ya;
-                double fx = u - xa;
-                double fy = v - ya;
+                    double u = (sx * invDrawWidth + 0.5) * uScale;
+                    double v = (sy * invDrawHeight + 0.5) * vScale;
+                    if (u < 0 || v < 0 || u > uScale || v > vScale) continue;
 
-                uint p00 = pixels[ya * spriteWidth + xa];
-                uint p10 = pixels[ya * spriteWidth + xb];
-                uint p01 = pixels[yb * spriteWidth + xa];
-                uint p11 = pixels[yb * spriteWidth + xb];
+                    int xa = (int)u;
+                    int ya = (int)v;
+                    int xb = xa + 1 < spriteWidth ? xa + 1 : xa;
+                    int yb = ya + 1 < spriteHeight ? ya + 1 : ya;
+                    double fx = u - xa;
+                    double fy = v - ya;
 
-                double a = Lerp(Lerp((p00 >> 24) & 0xFF, (p10 >> 24) & 0xFF, fx),
-                                Lerp((p01 >> 24) & 0xFF, (p11 >> 24) & 0xFF, fx), fy);
-                double r = Lerp(Lerp((p00 >> 16) & 0xFF, (p10 >> 16) & 0xFF, fx),
-                                Lerp((p01 >> 16) & 0xFF, (p11 >> 16) & 0xFF, fx), fy);
-                double g = Lerp(Lerp((p00 >> 8) & 0xFF, (p10 >> 8) & 0xFF, fx),
-                                Lerp((p01 >> 8) & 0xFF, (p11 >> 8) & 0xFF, fx), fy);
-                double b = Lerp(Lerp(p00 & 0xFF, p10 & 0xFF, fx),
-                                Lerp(p01 & 0xFF, p11 & 0xFF, fx), fy);
+                    uint p00 = pix[ya * spriteWidth + xa];
+                    uint p10 = pix[ya * spriteWidth + xb];
+                    uint p01 = pix[yb * spriteWidth + xa];
+                    uint p11 = pix[yb * spriteWidth + xb];
 
-                BlendPremultiplied(row + x, a * opacity, r * opacity, g * opacity, b * opacity);
+                    double a = Lerp(Lerp((p00 >> 24) & 0xFF, (p10 >> 24) & 0xFF, fx),
+                                    Lerp((p01 >> 24) & 0xFF, (p11 >> 24) & 0xFF, fx), fy);
+                    if (a <= alphaCut) continue;
+
+                    double r = Lerp(Lerp((p00 >> 16) & 0xFF, (p10 >> 16) & 0xFF, fx),
+                                    Lerp((p01 >> 16) & 0xFF, (p11 >> 16) & 0xFF, fx), fy);
+                    double g = Lerp(Lerp((p00 >> 8) & 0xFF, (p10 >> 8) & 0xFF, fx),
+                                    Lerp((p01 >> 8) & 0xFF, (p11 >> 8) & 0xFF, fx), fy);
+                    double b = Lerp(Lerp(p00 & 0xFF, p10 & 0xFF, fx),
+                                    Lerp(p01 & 0xFF, p11 & 0xFF, fx), fy);
+
+                    BlendPremultiplied(row + x, a * opacity, r * opacity, g * opacity, b * opacity);
+                }
             }
         }
 
@@ -816,6 +1028,20 @@ internal static unsafe class PixelPainter
         if (alpha <= 0) return;
         if (alpha > 255) alpha = 255;
 
+        int red = (int)(r + 0.5);
+        int green = (int)(g + 0.5);
+        int blue = (int)(b + 0.5);
+        if (red > 255) red = 255;
+        if (green > 255) green = 255;
+        if (blue > 255) blue = 255;
+
+        BlendPremultipliedBytes(dst, alpha, red, green, blue);
+    }
+
+    private static void BlendPremultipliedBytes(uint* dst, int alpha, int r, int g, int b)
+    {
+        if (alpha <= 0) return;
+
         uint packed = *dst;
         int dstA = (int)((packed >> 24) & 0xFF);
         int dstR = (int)((packed >> 16) & 0xFF);
@@ -824,9 +1050,9 @@ internal static unsafe class PixelPainter
 
         int inv = 255 - alpha;
         int outA = alpha + dstA * inv / 255;
-        int outR = (int)(r + 0.5) + dstR * inv / 255;
-        int outG = (int)(g + 0.5) + dstG * inv / 255;
-        int outB = (int)(b + 0.5) + dstB * inv / 255;
+        int outR = r + dstR * inv / 255;
+        int outG = g + dstG * inv / 255;
+        int outB = b + dstB * inv / 255;
 
         if (outA > 255) outA = 255;
         if (outR > 255) outR = 255;

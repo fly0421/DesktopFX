@@ -35,8 +35,14 @@ public enum ShapeKind
     /// <summary>彩带(细长条)。</summary>
     Ribbon,
 
+    /// <summary>云朵(多个软圆叠加的云团)。</summary>
+    Cloud,
+
     /// <summary>自定义 PNG 图片粒子。</summary>
     Sprite,
+
+    /// <summary>内置柔和 PNG 贴图(薄雾):桌面层下由 GPU 直接合成(动画最顺滑)。</summary>
+    SpriteSoft,
 }
 
 public enum MotionMode
@@ -45,6 +51,9 @@ public enum MotionMode
     Rise,
     Drift,
     Vortex,
+
+    /// <summary>雾气:缓慢水平漂移 + 轻微上下起伏,并在屏幕边界无缝回绕。</summary>
+    Mist,
 }
 
 public enum ThemeKind
@@ -87,6 +96,17 @@ public enum ThemeKind
     GodRays = 35,
 }
 
+public enum BuiltInSpriteSet
+{
+    None = 0,
+    Mist = 1,
+    Light = 2,
+    Ink = 3,
+    Nebula = 4,
+    Aurora = 5,
+    Ripples = 6,
+}
+
 public sealed class ThemeDefinition
 {
     public required string Name { get; init; }
@@ -123,6 +143,18 @@ public sealed class ThemeDefinition
 
     /// <summary>固定初始旋转角(弧度),为 null 时随机。</summary>
     public double? FixedRotation { get; init; }
+
+    /// <summary>内置 PNG 贴图集合(null / None 时使用程序化形状)。</summary>
+    public BuiltInSpriteSet BuiltInSprites { get; init; } = BuiltInSpriteSet.None;
+
+    /// <summary>光场主题(云隙光):由光源、放射光束与漂浮尘埃组成,不使用通用环境粒子。</summary>
+    public bool RayField { get; init; }
+
+    /// <summary>星云主题:由星云气团与闪烁星点组成,不使用通用环境粒子。</summary>
+    public bool NebulaField { get; init; }
+
+    /// <summary>极光主题:由飘动的极光帷幕与闪烁星点组成,不使用通用环境粒子。</summary>
+    public bool AuroraField { get; init; }
 }
 
 public static class ThemeCatalog
@@ -497,26 +529,29 @@ public static class ThemeCatalog
         [ThemeKind.Aurora] = new ThemeDefinition
         {
             Name = "极光",
-            Hint = "流动的极光带",
+            Hint = "夜空中流动的极光",
             Shape = ShapeKind.Band,
+            BuiltInSprites = BuiltInSpriteSet.Aurora,
+            AuroraField = true,
             TrailShape = ShapeKind.Glow,
-            Motion = MotionMode.Drift,
+            Motion = MotionMode.Mist,
             Colors = new uint[]
             {
                 0x6632FFB4, 0x6640E0D0, 0x666A5BFF, 0x66B06AFF, 0x6622D3EE,
             },
             TrailColors = new uint[] { 0x3332FFB4, 0x336A5BFF },
-            MinSize = 9,
-            MaxSize = 20,
-            MinSpeed = 2,
-            MaxSpeed = 6,
-            WobbleMin = 1,
-            WobbleMax = 4,
-            WobbleFreqMin = 0.2,
-            WobbleFreqMax = 0.7,
-            RotationSpeed = 0.05,
-            AlphaMin = 0.6,
-            AlphaMax = 0.95,
+            MinSize = 640,
+            MaxSize = 1000,
+            MinSpeed = 1.5,
+            MaxSpeed = 4,
+            WobbleMin = 18,
+            WobbleMax = 42,
+            WobbleFreqMin = 0.08,
+            WobbleFreqMax = 0.22,
+            RotationSpeed = 0,
+            AlphaMin = 0.58,
+            AlphaMax = 0.86,
+            DensityMultiplier = 0.035,
         },
         [ThemeKind.Butterfly] = new ThemeDefinition
         {
@@ -646,13 +681,14 @@ public static class ThemeCatalog
             Name = "涟漪",
             Hint = "扩散的水波纹",
             Shape = ShapeKind.Ring,
+            BuiltInSprites = BuiltInSpriteSet.Ripples,
             TrailShape = ShapeKind.Ring,
             Motion = MotionMode.Fall,
             Ripple = true,
-            Colors = new uint[] { 0x88FFFFFF, 0x6688DDFF, 0x66B3F0FF, 0x66A8F7FF },
-            TrailColors = new uint[] { 0x44FFFFFF },
-            MinSize = 18,
-            MaxSize = 56,
+            Colors = new uint[] { 0xCCFFFFFF, 0xAA9FE6FF, 0xAA8FE0FF, 0xAAFFFFFF },
+            TrailColors = new uint[] { 0x55FFFFFF },
+            MinSize = 36,
+            MaxSize = 130,
             MinSpeed = 0,
             MaxSpeed = 0,
             WobbleMin = 0,
@@ -660,8 +696,8 @@ public static class ThemeCatalog
             WobbleFreqMin = 1,
             WobbleFreqMax = 1,
             RotationSpeed = 0,
-            AlphaMin = 0.5,
-            AlphaMax = 0.9,
+            AlphaMin = 0.62,
+            AlphaMax = 0.95,
         },
         [ThemeKind.Vortex] = new ThemeDefinition
         {
@@ -734,27 +770,29 @@ public static class ThemeCatalog
         [ThemeKind.Nebula] = new ThemeDefinition
         {
             Name = "星云",
-            Hint = "绚丽的星云带",
+            Hint = "绚丽的星云与星光",
             Shape = ShapeKind.Band,
+            BuiltInSprites = BuiltInSpriteSet.Nebula,
+            NebulaField = true,
             TrailShape = ShapeKind.Glow,
-            Motion = MotionMode.Drift,
+            Motion = MotionMode.Mist,
             Colors = new uint[]
             {
                 0x66B388FF, 0x66FF6FB5, 0x6664B5FF, 0x6632FFB4, 0x66FFD166,
             },
             TrailColors = new uint[] { 0x33B388FF, 0x33FF6FB5 },
-            MinSize = 12,
-            MaxSize = 30,
-            MinSpeed = 2,
-            MaxSpeed = 5,
+            MinSize = 180,
+            MaxSize = 380,
+            MinSpeed = 1.5,
+            MaxSpeed = 4.5,
             WobbleMin = 1,
             WobbleMax = 3,
-            WobbleFreqMin = 0.2,
-            WobbleFreqMax = 0.6,
-            RotationSpeed = 0.1,
-            AlphaMin = 0.6,
+            WobbleFreqMin = 0.1,
+            WobbleFreqMax = 0.28,
+            RotationSpeed = 0.02,
+            AlphaMin = 0.62,
             AlphaMax = 0.95,
-            DensityMultiplier = 0.8,
+            DensityMultiplier = 0.06,
         },
         [ThemeKind.Streamers] = new ThemeDefinition
         {
@@ -828,24 +866,26 @@ public static class ThemeCatalog
         [ThemeKind.CloudSea] = new ThemeDefinition
         {
             Name = "云海",
-            Hint = "缓慢流动的云",
-            Shape = ShapeKind.Band,
+            Hint = "缥缈流动的薄雾",
+            Shape = ShapeKind.Cloud,
+            BuiltInSprites = BuiltInSpriteSet.Mist,
             TrailShape = ShapeKind.Glow,
-            Motion = MotionMode.Drift,
-            Colors = new uint[] { 0x55FFFFFF, 0x44DDEBFF, 0x44C8D8F0, 0x55E8F1FF },
-            TrailColors = new uint[] { 0x33FFFFFF },
-            MinSize = 20,
-            MaxSize = 45,
-            MinSpeed = 1,
-            MaxSpeed = 4,
-            WobbleMin = 0.5,
-            WobbleMax = 2,
-            WobbleFreqMin = 0.1,
-            WobbleFreqMax = 0.4,
-            RotationSpeed = 0.02,
-            AlphaMin = 0.5,
-            AlphaMax = 0.9,
-            DensityMultiplier = 0.6,
+            Motion = MotionMode.Mist,
+            Colors = new uint[] { 0xFFF4F8FF, 0xFFE6F0FF, 0xFFD9E7FF, 0xFFFFF9F2 },
+            TrailColors = new uint[] { 0x22FFFFFF },
+            MinSize = 340,
+            MaxSize = 660,
+            MinSpeed = 4,
+            MaxSpeed = 10,
+            WobbleMin = 1.5,
+            WobbleMax = 3.5,
+            WobbleFreqMin = 0.12,
+            WobbleFreqMax = 0.3,
+            RotationSpeed = 0,
+            AlphaMin = 0.34,
+            AlphaMax = 0.58,
+            DensityMultiplier = 0.05,
+            FixedRotation = 0,
         },
         [ThemeKind.CyberNeon] = new ThemeDefinition
         {
@@ -875,24 +915,26 @@ public static class ThemeCatalog
         [ThemeKind.Ink] = new ThemeDefinition
         {
             Name = "水墨",
-            Hint = "流动的水墨",
+            Hint = "晕染流动的水墨",
             Shape = ShapeKind.Band,
+            BuiltInSprites = BuiltInSpriteSet.Ink,
             TrailShape = ShapeKind.Glow,
-            Motion = MotionMode.Drift,
-            Colors = new uint[] { 0x44FFFFFF, 0x33E0E0E0, 0x55F5F5F5, 0x33BFBFBF },
-            TrailColors = new uint[] { 0x22FFFFFF },
-            MinSize = 15,
-            MaxSize = 35,
-            MinSpeed = 1,
-            MaxSpeed = 3,
-            WobbleMin = 0.5,
-            WobbleMax = 2,
-            WobbleFreqMin = 0.1,
-            WobbleFreqMax = 0.4,
-            RotationSpeed = 0.05,
-            AlphaMin = 0.4,
-            AlphaMax = 0.8,
-            DensityMultiplier = 0.5,
+            Motion = MotionMode.Mist,
+            Colors = new uint[] { 0x55242830, 0x44343A44, 0x4D1C1F26, 0x44FFFFFF },
+            TrailColors = new uint[] { 0x33242830, 0x22FFFFFF },
+            MinSize = 120,
+            MaxSize = 320,
+            MinSpeed = 2.5,
+            MaxSpeed = 7,
+            WobbleMin = 1,
+            WobbleMax = 3,
+            WobbleFreqMin = 0.08,
+            WobbleFreqMax = 0.22,
+            RotationSpeed = 0,
+            AlphaMin = 0.60,
+            AlphaMax = 0.95,
+            DensityMultiplier = 0.16,
+            FixedRotation = 0,
         },
         [ThemeKind.StarTrails] = new ThemeDefinition
         {
@@ -961,8 +1003,10 @@ public static class ThemeCatalog
         [ThemeKind.GodRays] = new ThemeDefinition
         {
             Name = "云隙光",
-            Hint = "斜射的云隙光",
+            Hint = "洒进桌面的阳光",
             Shape = ShapeKind.Band,
+            BuiltInSprites = BuiltInSpriteSet.Light,
+            RayField = true,
             TrailShape = ShapeKind.Glow,
             Motion = MotionMode.Drift,
             Colors = new uint[] { 0x33FFF0C0, 0x33FFFFFF, 0x33FFE9A8, 0x22FFD166 },

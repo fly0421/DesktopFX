@@ -32,6 +32,12 @@
     <Resource Include="app.ico" />
     <Resource Include="icons\*.ico" />
     <Resource Include="data\china-divisions.json" />
+    <Resource Include="data\mist\*.png" />
+    <Resource Include="data\light\*.png" />
+    <Resource Include="data\ink\*.png" />
+    <Resource Include="data\nebula\*.png" />
+    <Resource Include="data\aurora\*.png" />
+    <Resource Include="data\ripples\*.png" />
   </ItemGroup>
 
   <ItemGroup>
